@@ -391,6 +391,191 @@ vec3 applyFilter(vec3 base, vec2 uv, vec2 px) {
     return mix(paper, ink, lineInk);
   }
 
+  // 32: Portra 400 (warm creamy skin, soft contrast, muted olive greens, fine grain)
+  if (uFilter == 32) {
+    vec3 c = mix(vec3(0.032, 0.029, 0.026), base, 0.93);
+    c = sCurve(c, 0.24);
+    c = pow(max(c, 0.0), vec3(0.96));
+    float g = luma(c);
+    // Warm creamy highlights, subtle soft olive/amber shadow bias.
+    c *= mix(vec3(0.99, 1.01, 0.96), vec3(1.06, 1.02, 0.93), smoothstep(0.15, 0.85, g));
+    // Soften overly harsh digital greens slightly toward olive.
+    float greenMask = max(c.g - max(c.r, c.b), 0.0);
+    c.r += greenMask * 0.20;
+    c.b -= greenMask * 0.08;
+    c = adjustSat(c, 0.92);
+    return clamp(c + vec3(grain * 0.026), 0.0, 1.0);
+  }
+
+  // 33: Disposable (plastic lens softness, drugstore cast, vignette, edge light leak)
+  if (uFilter == 33) {
+    float edge = smoothstep(0.18, 0.72, length(centered));
+    vec2 softOff = vec2(1.4 / uRes.x, 1.4 / uRes.y) * (0.4 + edge * 1.4);
+    vec3 soft = (
+      sampleSrc(uv + vec2(softOff.x, 0.0)) +
+      sampleSrc(uv - vec2(softOff.x, 0.0)) +
+      sampleSrc(uv + vec2(0.0, softOff.y)) +
+      sampleSrc(uv - vec2(0.0, softOff.y))
+    ) * 0.25;
+    vec3 c = mix(base, soft, 0.22 + edge * 0.35);
+    c = adjustContrast(c, 1.10);
+    c = adjustSat(c, 1.18);
+    // Slight green-yellow drugstore shadows + warm highs.
+    c *= mix(vec3(0.95, 1.03, 0.92), vec3(1.05, 1.01, 0.91), luma(c));
+    // Warm amber-red light leak hugging left edge.
+    float leak = smoothstep(0.32, 0.0, uv.x) * (0.55 + 0.45 * sin(uv.y * 4.2 + 0.6));
+    c += vec3(0.38, 0.14, 0.03) * leak * 0.75;
+    c += grain * 0.055;
+    return clamp(c * mix(0.68, 1.0, vig), 0.0, 1.0);
+  }
+
+  // 34: Gold 200 (sunny golden-yellow Kodak warmth, lively mids)
+  if (uFilter == 34) {
+    vec3 c = sCurve(base, 0.36);
+    c = pow(max(c, 0.0), vec3(0.97));
+    float g = luma(c);
+    c *= mix(vec3(1.01, 0.98, 0.92), vec3(1.10, 1.03, 0.86), smoothstep(0.10, 0.88, g));
+    c = adjustSat(c, 1.14);
+    c += max(c - 0.80, 0.0) * vec3(0.15, 0.11, 0.03);
+    return clamp(c + vec3(grain * 0.030), 0.0, 1.0);
+  }
+
+  // 35: VHS (horizontal chroma smear, subtle tape wobble, scanlines, noise)
+  if (uFilter == 35) {
+    float band = floor(uv.y * 140.0);
+    float jitter = (hash(vec2(band, grainTick)) - 0.5) * 0.0022;
+    float wave = sin(uv.y * 9.0 + uTime * 2.2) * 0.0012;
+    vec2 vuv = vec2(uv.x + jitter + wave, uv.y);
+    float smear = 0.0055;
+    float r = sampleSrc(vuv + vec2(smear, 0.0)).r;
+    float g = sampleSrc(vuv).g;
+    float b = sampleSrc(vuv - vec2(smear * 1.15, 0.0)).b;
+    vec3 c = vec3(r, g, b);
+    // Soften horizontal detail like low-bandwidth tape.
+    vec3 blurH = (sampleSrc(vuv + vec2(0.003, 0.0)) + sampleSrc(vuv - vec2(0.003, 0.0))) * 0.5;
+    c = mix(c, blurH, 0.35);
+    c = mix(vec3(0.055, 0.050, 0.068), c, 0.90);
+    c = adjustSat(c, 0.88);
+    float scan = 0.90 + 0.10 * sin(px.y * 1.9);
+    float staticLine = step(0.996, hash(vec2(floor(uv.y * 220.0), grainTick)));
+    c = c * scan + grain * 0.048 + staticLine * 0.18;
+    return clamp(c, 0.0, 1.0);
+  }
+
+  // 36: CCD 2004 (early compact digicam: cool shadows, hot flash highs, crisp digital noise)
+  if (uFilter == 36) {
+    vec2 off = vec2(1.0 / uRes.x, 1.0 / uRes.y);
+    vec3 blur = (
+      sampleSrc(uv + vec2(off.x, 0.0)) +
+      sampleSrc(uv - vec2(off.x, 0.0)) +
+      sampleSrc(uv + vec2(0.0, off.y)) +
+      sampleSrc(uv - vec2(0.0, off.y))
+    ) * 0.25;
+    // Slight crispy digital oversharpening.
+    vec3 c = clamp(base + (base - blur) * 0.45, 0.0, 1.0);
+    float g = luma(c);
+    // Cool-blue shadows, hot blown-out flash highlights.
+    c *= mix(vec3(0.91, 0.98, 1.09), vec3(1.06, 1.03, 0.96), smoothstep(0.25, 0.82, g));
+    c = adjustContrast(c, 1.15);
+    c = clamp((c - 0.02) * 1.12, 0.0, 1.0);
+    c = adjustSat(c, 0.96);
+    float shMask = 1.0 - smoothstep(0.05, 0.55, g);
+    vec3 rgbNoise = vec3(
+      hash(px + grainTick * 7.3) - 0.5,
+      hash(px + grainTick * 13.1 + 2.7) - 0.5,
+      hash(px + grainTick * 17.9 + 5.1) - 0.5
+    );
+    c += rgbNoise * 0.032 * (0.35 + 0.65 * shMask);
+    return clamp(c * mix(0.86, 1.0, vig), 0.0, 1.0);
+  }
+
+  // 37: 2016 Fade (matte lifted blacks, warm-pink highlights, VSCO contrast)
+  if (uFilter == 37) {
+    vec3 c = sCurve(base, 0.50);
+    c = mix(vec3(0.085, 0.072, 0.080), c, 0.84);
+    float g = luma(c);
+    c *= mix(vec3(0.96, 0.95, 1.04), vec3(1.07, 0.99, 0.98), smoothstep(0.20, 0.85, g));
+    c = adjustSat(c, 0.86);
+    return clamp(c + vec3(grain * 0.028), 0.0, 1.0);
+  }
+
+  // 38: Pro-Mist (Black Pro-Mist / Glimmerglass highlight diffusion, compact 8-tap bloom)
+  if (uFilter == 38) {
+    vec2 t = 4.2 / uRes;
+    vec3 bloom = (
+      sampleSrc(uv + vec2(t.x, 0.0)) +
+      sampleSrc(uv - vec2(t.x, 0.0)) +
+      sampleSrc(uv + vec2(0.0, t.y)) +
+      sampleSrc(uv - vec2(0.0, t.y)) +
+      sampleSrc(uv + vec2(t.x, t.y) * 0.72) +
+      sampleSrc(uv + vec2(-t.x, t.y) * 0.72) +
+      sampleSrc(uv + vec2(t.x, -t.y) * 0.72) +
+      sampleSrc(uv + vec2(-t.x, -t.y) * 0.72)
+    ) / 8.0;
+    vec3 highGlow = max(bloom - 0.52, 0.0) * 1.15;
+    vec3 c = mix(base, bloom, 0.14);
+    c = 1.0 - (1.0 - c) * (1.0 - highGlow * vec3(1.02, 0.98, 0.92));
+    c = mix(vec3(0.028, 0.028, 0.032), c, 0.95);
+    return clamp(c, 0.0, 1.0);
+  }
+
+  // 39: Aerochrome (Kodak Infrared: greens shift crimson/rose, skies deepen slate-blue)
+  if (uFilter == 39) {
+    float g = luma(base);
+    float greenDom = clamp((base.g - max(base.r, base.b) * 0.86) * 3.0, 0.0, 1.0);
+    float skyDom = clamp((base.b - base.r * 0.95) * 2.2, 0.0, 1.0);
+    vec3 foliage = mix(vec3(0.38, 0.05, 0.12), vec3(0.95, 0.24, 0.34), smoothstep(0.08, 0.85, g));
+    vec3 c = mix(base, foliage, greenDom * 0.92);
+    // Deep moody cyan-indigo skies.
+    c = mix(c, vec3(c.r * 0.45, c.g * 0.65, c.b * 0.85) * 0.85, skyDom * 0.65);
+    c = sCurve(c, 0.38);
+    c = adjustSat(c, 1.18);
+    return clamp(c + vec3(grain * 0.030), 0.0, 1.0);
+  }
+
+  // 40: Riso (two-ink Risograph offset print: coral + federal blue on warm paper)
+  if (uFilter == 40) {
+    vec2 shift = vec2(2.6 / uRes.x, -1.8 / uRes.y);
+    vec3 cA = sampleSrc(uv + shift);
+    vec3 cB = sampleSrc(uv - shift);
+    vec3 paperCol = vec3(0.96, 0.945, 0.90);
+    vec3 inkCoral = vec3(0.91, 0.30, 0.34);
+    vec3 inkBlue = vec3(0.11, 0.29, 0.54);
+    // Map warm/red energy to coral plate, cool/shadow density to blue plate.
+    float plateCoral = clamp((cA.r * 0.72 + (1.0 - cA.b) * 0.28) * 1.18 - 0.12, 0.0, 1.0);
+    float plateBlue = clamp((1.0 - luma(cB)) * 1.25 - 0.06, 0.0, 1.0);
+    // Quantize slightly with subtle organic paper tooth grain.
+    float tooth = hash(floor(px / 1.5)) * 0.20 - 0.10;
+    plateCoral = clamp(plateCoral + tooth, 0.0, 1.0);
+    plateBlue = clamp(plateBlue + tooth, 0.0, 1.0);
+    vec3 col = paperCol;
+    col = mix(col, col * mix(vec3(1.0), inkCoral, 0.86), plateCoral * 0.85);
+    col = mix(col, col * mix(vec3(1.0), inkBlue, 0.92), plateBlue * 0.88);
+    return clamp(col, 0.0, 1.0);
+  }
+
+  // 41: Cross Process (vintage slide film: teal/green shadows + warm yellow-magenta highs)
+  if (uFilter == 41) {
+    vec3 c = sCurve(base, 0.60);
+    float g = luma(c);
+    vec3 sh = vec3(0.84, 1.04, 1.08);
+    vec3 hi = vec3(1.12, 1.04, 0.80);
+    c *= mix(sh, hi, smoothstep(0.18, 0.82, g));
+    c.r = pow(max(c.r, 0.0), 0.95);
+    c.b = mix(0.06, c.b, 0.88);
+    c = adjustSat(c, 1.22);
+    return clamp(c + vec3(grain * 0.025), 0.0, 1.0);
+  }
+
+  // 42: Duotone (bold editorial oxblood shadows -> warm bone highlights)
+  if (uFilter == 42) {
+    float g = luma(base);
+    g = smoothstep(0.06, 0.92, g);
+    vec3 dark = vec3(0.165, 0.047, 0.071);
+    vec3 light = vec3(0.953, 0.918, 0.847);
+    return clamp(mix(dark, light, g) + vec3(grain * 0.020), 0.0, 1.0);
+  }
+
   return base;
 }
 
@@ -1368,15 +1553,29 @@ function bindRailDrag(rail, track, isCat) {
   let startX = 0;
   let startTx = 0;
   let currentTx = 0;
+  let lastX = 0;
+  let lastT = 0;
+  let vx = 0; // px/ms smoothed pointer velocity for inertial coast
+  let coastRaf = 0;
   let lastIdx = 0;
 
   const getIndex = () => (isCat ? state.catIndex : state.subIndex);
   const commit = (idx) => (isCat ? selectCategory(idx) : selectSubPreset(idx, false));
+  const stopCoast = () => {
+    if (coastRaf) {
+      cancelAnimationFrame(coastRaf);
+      coastRaf = 0;
+    }
+  };
 
   rail.addEventListener('pointerdown', (e) => {
+    stopCoast();
     dragging = true;
     moved = false;
     startX = e.clientX;
+    lastX = e.clientX;
+    lastT = performance.now();
+    vx = 0;
     startTx = railOffsetForFloat(rail, track, getIndex());
     currentTx = startTx;
     lastIdx = getIndex();
@@ -1384,8 +1583,9 @@ function bindRailDrag(rail, track, isCat) {
 
   rail.addEventListener('pointermove', (e) => {
     if (!dragging) return;
+    const now = performance.now();
     const dx = e.clientX - startX;
-    if (!moved && Math.abs(dx) > 6) {
+    if (!moved && Math.abs(dx) > 5) {
       moved = true;
       // Capture only once a drag starts so native tap/click fires cleanly.
       if (rail.setPointerCapture) rail.setPointerCapture(e.pointerId);
@@ -1394,8 +1594,14 @@ function bindRailDrag(rail, track, isCat) {
     }
     if (!moved) return;
 
-    const minTx = railOffsetForFloat(rail, track, track.children.length - 1) - 24;
-    const maxTx = railOffsetForFloat(rail, track, 0) + 24;
+    const dt = Math.max(1, now - lastT);
+    const instVx = (e.clientX - lastX) / dt;
+    vx = vx * 0.45 + instVx * 0.55;
+    lastX = e.clientX;
+    lastT = now;
+
+    const minTx = railOffsetForFloat(rail, track, track.children.length - 1) - 32;
+    const maxTx = railOffsetForFloat(rail, track, 0) + 32;
     currentTx = Math.max(minTx, Math.min(maxTx, startTx + dx));
     track.style.transform = `translate3d(${currentTx.toFixed(1)}px, 0, 0)`;
 
@@ -1410,14 +1616,47 @@ function bindRailDrag(rail, track, isCat) {
     if (!dragging) return;
     dragging = false;
     rail.classList.remove('dragging');
-    track.classList.remove('no-anim');
     if (rail.hasPointerCapture && rail.hasPointerCapture(e.pointerId)) {
       rail.releasePointerCapture(e.pointerId);
     }
     if (!moved) return;
     for (const child of track.children) child.dataset.dragged = '1';
     setTimeout(() => { for (const child of track.children) child.dataset.dragged = ''; }, 80);
-    commit(nearestIndexForTx(rail, track, currentTx));
+
+    const minTx = railOffsetForFloat(rail, track, track.children.length - 1);
+    const maxTx = railOffsetForFloat(rail, track, 0);
+
+    // If user flicked fast, glide smoothly with velocity-based friction before snapping.
+    if (Math.abs(vx) > 0.14) {
+      let prevT = performance.now();
+      const step = (now) => {
+        const dt = Math.min(32, Math.max(1, now - prevT));
+        prevT = now;
+        currentTx += vx * dt;
+        vx *= Math.pow(0.925, dt / 16.67);
+        if (currentTx < minTx || currentTx > maxTx) {
+          currentTx = Math.max(minTx, Math.min(maxTx, currentTx));
+          vx *= 0.35;
+        }
+        track.style.transform = `translate3d(${currentTx.toFixed(1)}px, 0, 0)`;
+        const idx = nearestIndexForTx(rail, track, currentTx);
+        if (idx !== lastIdx) {
+          lastIdx = idx;
+          if (navigator.vibrate) navigator.vibrate(4);
+        }
+        if (Math.abs(vx) > 0.05) {
+          coastRaf = requestAnimationFrame(step);
+        } else {
+          coastRaf = 0;
+          track.classList.remove('no-anim');
+          commit(nearestIndexForTx(rail, track, currentTx));
+        }
+      };
+      coastRaf = requestAnimationFrame(step);
+    } else {
+      track.classList.remove('no-anim');
+      commit(nearestIndexForTx(rail, track, currentTx));
+    }
   };
 
   rail.addEventListener('pointerup', end);
@@ -1425,10 +1664,13 @@ function bindRailDrag(rail, track, isCat) {
 
   rail.addEventListener('wheel', (e) => {
     e.preventDefault();
+    stopCoast();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(delta) < 4) return;
+    if (Math.abs(delta) < 3) return;
+    // Scale wheel jump mildly so fast trackpad swipes travel further.
+    const steps = Math.max(1, Math.min(3, Math.round(Math.abs(delta) / 55)));
     const max = track.children.length - 1;
-    const next = Math.max(0, Math.min(max, getIndex() + (delta > 0 ? 1 : -1)));
+    const next = Math.max(0, Math.min(max, getIndex() + (delta > 0 ? steps : -steps)));
     if (next !== getIndex()) commit(next);
   }, { passive: false });
 }

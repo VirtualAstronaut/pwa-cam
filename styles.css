@@ -662,8 +662,8 @@ input[type="range"]::-moz-range-thumb {
 
 .shutter-btn {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
   background: transparent;
   border: 2px solid var(--line-strong);
@@ -687,8 +687,8 @@ input[type="range"]::-moz-range-thumb {
 .shutter-btn:active .shutter-inner { opacity: 0.78; }
 
 .rec-btn {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: transparent;
@@ -700,8 +700,8 @@ input[type="range"]::-moz-range-thumb {
 .rec-btn:hover { border-color: var(--line-strong); }
 
 .rec-dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--accent-rec);
   transition: border-radius 0.15s ease, transform 0.15s ease;
@@ -993,8 +993,8 @@ input[type="range"]::-moz-range-thumb {
 
 /* Physical machined Leica/Fujifilm shutter release */
 #app[data-ui="camera"] .shutter-btn {
-  width: 68px;
-  height: 68px;
+  width: 78px;
+  height: 78px;
   background: conic-gradient(from 0deg, #5b5750, #23221f, #6a665f, #22211e, #5b5750);
   border: 2px solid #0e0e0d;
   box-shadow:
@@ -1018,8 +1018,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 #app[data-ui="camera"] .rec-btn {
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   background: linear-gradient(180deg, #2d2b27 0%, #171614 100%);
   border: 2px solid #0d0d0c;
   box-shadow:
@@ -1180,6 +1180,6 @@ input[type="range"]::-moz-range-thumb {
   #app[data-orient="landscape"] .vf-stage { height: min(46dvh, 260px); min-height: 180px; }
   .hud-fps { display: none; }
   .btn { padding: 6px 8px; font-size: 10px; }
-  .shutter-btn { width: 52px; height: 52px; }
-  #app[data-ui="camera"] .shutter-btn { width: 60px; height: 60px; }
+  .shutter-btn { width: 62px; height: 62px; }
+  #app[data-ui="camera"] .shutter-btn { width: 70px; height: 70px; }
 }

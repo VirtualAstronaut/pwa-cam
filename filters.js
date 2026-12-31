@@ -6,7 +6,10 @@ export const CATEGORIES = [
   { id: 'bw', label: 'B&W' },
   { id: 'nothing', label: 'Nothing' },
   { id: 'iphone', label: 'iPhone' },
+  { id: 'film', label: 'Film' },
+  { id: 'digicam', label: 'Digicam' },
   { id: 'retro', label: 'Retro' },
+  { id: 'optical', label: 'Optical' },
   { id: 'dither', label: 'Dither' },
 ];
 
@@ -53,6 +56,22 @@ export const FILTERS = [
   { id: 'line-screen', shaderId: 29, name: 'Line Screen', code: 'LIN', cat: 'dither' },
   { id: 'atkinson', shaderId: 30, name: 'Atkinson', code: 'ATK', cat: 'dither', stillDither: 'atkinson' },
   { id: 'floyd-steinberg', shaderId: 31, name: 'Floyd-Steinberg', code: 'FLD', cat: 'dither', stillDither: 'floyd-steinberg' },
+  // Film stocks
+  { id: 'portra-400', shaderId: 32, name: 'Portra 400', code: 'P400', cat: 'film' },
+  { id: 'disposable', shaderId: 33, name: 'Disposable', code: 'DSP', cat: 'film' },
+  { id: 'gold-200', shaderId: 34, name: 'Gold 200', code: 'G200', cat: 'film' },
+
+  // Digicam / Throwback
+  { id: 'vhs', shaderId: 35, name: 'VHS', code: 'VHS', cat: 'digicam' },
+  { id: 'ccd-2004', shaderId: 36, name: 'CCD 2004', code: 'CCD', cat: 'digicam' },
+  { id: 'fade-2016', shaderId: 37, name: '2016 Fade', code: 'F16', cat: 'digicam' },
+
+  // Optical & Editorial
+  { id: 'pro-mist', shaderId: 38, name: 'Pro-Mist', code: 'MST', cat: 'optical' },
+  { id: 'aerochrome', shaderId: 39, name: 'Aerochrome', code: 'AER', cat: 'optical' },
+  { id: 'riso', shaderId: 40, name: 'Riso', code: 'RSO', cat: 'optical' },
+  { id: 'cross-process', shaderId: 41, name: 'Cross Process', code: 'XPR', cat: 'optical' },
+  { id: 'duotone', shaderId: 42, name: 'Duotone', code: 'DUO', cat: 'optical' },
 ];
 
 export const FILTER_BY_ID = new Map(FILTERS.map((f) => [f.id, f]));
