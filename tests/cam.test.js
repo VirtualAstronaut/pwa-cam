@@ -156,11 +156,14 @@ test('HTML IDs, CSS braces, manifest icons, and sw.js cache list are valid', () 
     assert.ok(fs.existsSync(icon.src), `missing icon: ${icon.src}`);
   }
 
-  // Every SW asset exists on disk, and every local import from app.js is cached
+  // Every SW asset exists on disk, and every local import from app.js & shaders.js is cached
   for (const m of swSrc.matchAll(/['"]\.\/([^'"]+)['"]/g)) {
     assert.ok(fs.existsSync(m[1]), `missing SW asset: ./${m[1]}`);
   }
-  for (const m of appSrc.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)) {
-    assert.ok(swSrc.includes(`./${m[1]}`), `module ./${m[1]} missing from sw.js ASSETS`);
+  const shadersSrc = fs.readFileSync('shaders.js', 'utf8');
+  for (const src of [appSrc, shadersSrc]) {
+    for (const m of src.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)) {
+      assert.ok(swSrc.includes(`./${m[1]}`), `module ./${m[1]} missing from sw.js ASSETS`);
+    }
   }
 });
