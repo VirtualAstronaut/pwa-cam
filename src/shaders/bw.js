@@ -38,4 +38,21 @@ export const BW_GLSL = `
     g = pow(max(g, 0.0), 1.25);
     return vec3(clamp(g, 0.0, 1.0));
   }
+
+  // 56: Charcoal (smudged heavy matte dark strokes)
+  if (uFilter == 56) {
+    float g = luma(base);
+    vec2 t = 2.2 / uRes;
+    vec3 blur = (
+      sampleSrc(uv + vec2(t.x, 0.0)) +
+      sampleSrc(uv - vec2(t.x, 0.0)) +
+      sampleSrc(uv + vec2(0.0, t.y)) +
+      sampleSrc(uv - vec2(0.0, t.y))
+    ) * 0.25;
+    float smudged = smoothstep(0.14, 0.84, mix(g, luma(blur), 0.55));
+    float rough = (hash(floor(px / 2.2)) - 0.5) * 0.22;
+    float smudgeEdge = smoothstep(0.05, 0.19, sobel(uv, 1.8)) * 0.65;
+    float dark = clamp(pow(1.0 - smudged, 1.35) + rough * (1.0 - smudged * 0.5) + smudgeEdge, 0.0, 1.0);
+    return mix(vec3(0.93, 0.915, 0.88), vec3(0.065, 0.062, 0.065), dark);
+  }
 `;

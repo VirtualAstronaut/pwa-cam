@@ -12,6 +12,9 @@ export const CATEGORIES = [
   { id: 'optical', label: 'Optical' },
   { id: 'dither', label: 'Dither' },
   { id: 'weird', label: 'Weird' },
+  { id: 'darkroom', label: 'Darkroom' },
+  { id: 'sensor', label: 'Sensor' },
+  { id: 'cinema', label: 'Cinema' },
 ];
 
 export const FILTERS = [
@@ -23,6 +26,7 @@ export const FILTERS = [
   { id: 'silvertone', shaderId: 3, name: 'Silvertone', code: 'SLV', cat: 'bw' },
   { id: 'bw-film', shaderId: 4, name: 'B&W Film', code: 'FLM', cat: 'bw' },
   { id: 'stark-bw', shaderId: 5, name: 'Stark B&W', code: 'STK', cat: 'bw' },
+  { id: 'charcoal', shaderId: 56, name: 'Charcoal', code: 'CHR', cat: 'bw' },
 
   // Nothing-inspired
   { id: 'glyph-matrix', shaderId: 6, name: 'Glyph Matrix', code: 'GLY', cat: 'nothing' },
@@ -79,6 +83,7 @@ export const FILTERS = [
   { id: 'duotone', shaderId: 42, name: 'Duotone', code: 'DUO', cat: 'optical' },
   { id: 'anamorphic', shaderId: 52, name: 'Anamorphic', code: 'ANM', cat: 'optical' },
   { id: 'woodcut', shaderId: 53, name: 'Woodcut', code: 'WDC', cat: 'optical' },
+  { id: 'stained-glass', shaderId: 65, name: 'Stained Glass', code: 'STG', cat: 'optical' },
 
   // Weird / Experimental
   { id: 'glitch', shaderId: 43, name: 'Glitch', code: 'GLC', cat: 'weird' },
@@ -88,6 +93,20 @@ export const FILTERS = [
   { id: 'posterize-pop', shaderId: 47, name: 'Posterize Pop', code: 'POP', cat: 'weird' },
   { id: 'slit-smear', shaderId: 48, name: 'Slit Smear', code: 'SLM', cat: 'weird' },
   { id: 'blueprint', shaderId: 55, name: 'Blueprint', code: 'BLP', cat: 'weird' },
+
+  // Darkroom
+  { id: 'cyanotype', shaderId: 57, name: 'Cyanotype', code: 'CYN', cat: 'darkroom' },
+  { id: 'daguerreotype', shaderId: 58, name: 'Daguerreotype', code: 'DAG', cat: 'darkroom' },
+
+  // Sensor
+  { id: 'night-vision', shaderId: 59, name: 'Night Vision', code: 'NVG', cat: 'sensor' },
+  { id: 'thermal', shaderId: 60, name: 'Thermal', code: 'THM', cat: 'sensor' },
+  { id: 'x-ray', shaderId: 61, name: 'X-Ray', code: 'XRY', cat: 'sensor' },
+
+  // Cinema
+  { id: 'wong-kar-wai', shaderId: 62, name: 'Wong Kar-wai', code: 'WKW', cat: 'cinema' },
+  { id: 'matrix', shaderId: 63, name: 'Matrix', code: 'MTX', cat: 'cinema' },
+  { id: 'wes-pastel', shaderId: 64, name: 'Wes Pastel', code: 'WES', cat: 'cinema' },
 ];
 
 export const FILTER_BY_ID = new Map(FILTERS.map((f) => [f.id, f]));

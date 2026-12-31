@@ -118,4 +118,36 @@ export const OPTICAL_GLSL = `
     vec3 inkWood = vec3(0.085, 0.075, 0.07);
     return mix(ivory, inkWood, inkMask);
   }
+
+  // 65: Stained Glass (Voronoi mosaic cells with thick black lead seams)
+  if (uFilter == 65) {
+    float scale = 28.0;
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec2 st = uv * vec2(aspect, 1.0) * scale;
+    vec2 i_st = floor(st);
+    vec2 f_st = fract(st);
+    float d1 = 8.0, d2 = 8.0;
+    vec2 bestCell = i_st;
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 nb = vec2(float(x), float(y));
+        vec2 pt = hash2(i_st + nb);
+        vec2 diff = nb + pt - f_st;
+        float d = dot(diff, diff);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          bestCell = i_st + nb;
+        } else if (d < d2) {
+          d2 = d;
+        }
+      }
+    }
+    vec2 sampleUv = clamp(((bestCell + 0.5) / scale) / vec2(aspect, 1.0), 0.002, 0.998);
+    vec3 cellCol = adjustSat(sCurve(sampleSrc(sampleUv), 0.35), 1.35);
+    float border = sqrt(d2) - sqrt(d1);
+    float lead = smoothstep(0.035, 0.09, border);
+    float bevel = 0.88 + 0.22 * (1.0 - clamp(sqrt(d1), 0.0, 1.0));
+    return mix(vec3(0.05, 0.05, 0.06), clamp(cellCol * bevel, 0.0, 1.0), lead);
+  }
 `;

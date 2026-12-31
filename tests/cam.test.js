@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { CATEGORIES, FILTERS, FILTER_BY_ID, applyErrorDiffusion } from '../filters.js';
-import { VERT_SRC, FRAG_SRC, computeCrop } from '../shaders.js';
-import { crc32Bytes, buildZipBlob } from '../gallery.js';
+import { CATEGORIES, FILTERS, FILTER_BY_ID, applyErrorDiffusion } from '../src/filters.js';
+import { VERT_SRC, FRAG_SRC, computeCrop } from '../src/shaders.js';
+import { crc32Bytes, buildZipBlob } from '../src/gallery.js';
 
 test('filter catalog and shader branches stay in sync', () => {
   assert.ok(CATEGORIES.length > 0);
@@ -136,12 +136,12 @@ test('applyErrorDiffusion returns source at strength 0 and outputs 1-bit ink/pap
 
 test('HTML IDs, CSS braces, manifest icons, and sw.js cache list are valid', () => {
   const html = fs.readFileSync('index.html', 'utf8');
-  const css = fs.readFileSync('styles.css', 'utf8');
-  const appSrc = fs.readFileSync('app.js', 'utf8');
+  const css = fs.readFileSync('src/styles.css', 'utf8');
+  const appSrc = fs.readFileSync('src/app.js', 'utf8');
   const swSrc = fs.readFileSync('sw.js', 'utf8');
   const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
 
-  // Every $('id') reference in app.js exists in index.html
+  // Every $('id') reference in src/app.js exists in index.html
   for (const m of appSrc.matchAll(/\$\((['"])([^'"]+)\1\)/g)) {
     assert.ok(html.includes(`id="${m[2]}"`), `missing DOM id: ${m[2]}`);
   }
@@ -156,14 +156,14 @@ test('HTML IDs, CSS braces, manifest icons, and sw.js cache list are valid', () 
     assert.ok(fs.existsSync(icon.src), `missing icon: ${icon.src}`);
   }
 
-  // Every SW asset exists on disk, and every local import from app.js & shaders.js is cached
+  // Every SW asset exists on disk, and every local import from src/app.js & src/shaders.js is cached
   for (const m of swSrc.matchAll(/['"]\.\/([^'"]+)['"]/g)) {
     assert.ok(fs.existsSync(m[1]), `missing SW asset: ./${m[1]}`);
   }
-  const shadersSrc = fs.readFileSync('shaders.js', 'utf8');
+  const shadersSrc = fs.readFileSync('src/shaders.js', 'utf8');
   for (const src of [appSrc, shadersSrc]) {
     for (const m of src.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)) {
-      assert.ok(swSrc.includes(`./${m[1]}`), `module ./${m[1]} missing from sw.js ASSETS`);
+      assert.ok(swSrc.includes(`./src/${m[1]}`), `module ./src/${m[1]} missing from sw.js ASSETS`);
     }
   }
 });

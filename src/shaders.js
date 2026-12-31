@@ -8,6 +8,9 @@ import { FILM_GLSL } from './shaders/film.js';
 import { DIGICAM_GLSL } from './shaders/digicam.js';
 import { OPTICAL_GLSL } from './shaders/optical.js';
 import { WEIRD_GLSL } from './shaders/weird.js';
+import { DARKROOM_GLSL } from './shaders/darkroom.js';
+import { SENSOR_GLSL } from './shaders/sensor.js';
+import { CINEMA_GLSL } from './shaders/cinema.js';
 
 // ---------- Shaders ----------
 
@@ -45,6 +48,10 @@ float hash(vec2 p) {
   return fract(p.x * p.y);
 }
 
+vec2 hash2(vec2 p) {
+  return vec2(hash(p), hash(p + vec2(37.2, 17.5)));
+}
+
 vec2 toSrcUv(vec2 uv) {
   if (uMirror > 0.5) uv.x = 1.0 - uv.x;
   return clamp(uCrop.xy + uv * uCrop.zw, 0.0005, 0.9995);
@@ -52,6 +59,13 @@ vec2 toSrcUv(vec2 uv) {
 
 vec3 sampleSrc(vec2 uv) {
   return texture(uTex, toSrcUv(uv)).rgb;
+}
+
+float sobel(vec2 uv, float scale) {
+  vec2 t = scale / uRes;
+  float gx = luma(sampleSrc(uv + vec2(t.x, 0.0))) - luma(sampleSrc(uv - vec2(t.x, 0.0)));
+  float gy = luma(sampleSrc(uv + vec2(0.0, t.y))) - luma(sampleSrc(uv - vec2(0.0, t.y)));
+  return length(vec2(gx, gy));
 }
 
 vec3 adjustSat(vec3 c, float s) {
@@ -107,6 +121,9 @@ ${FILM_GLSL}
 ${DIGICAM_GLSL}
 ${OPTICAL_GLSL}
 ${WEIRD_GLSL}
+${DARKROOM_GLSL}
+${SENSOR_GLSL}
+${CINEMA_GLSL}
 
   return base;
 }
