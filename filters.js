@@ -51,6 +51,7 @@ export const FILTERS = [
   { id: 'sepia-1910', shaderId: 49, name: 'Sepia 1910', code: 'SEP', cat: 'retro' },
   { id: 'nokia-3310', shaderId: 50, name: 'Nokia 3310', code: 'N33', cat: 'retro' },
   { id: 'thermal-receipt', shaderId: 51, name: 'Thermal Receipt', code: 'RCP', cat: 'retro' },
+  { id: 'teletext', shaderId: 54, name: 'Teletext', code: 'TLX', cat: 'retro' },
 
   // Dither & Print
   { id: 'bayer-2', shaderId: 25, name: 'Bayer 2×2', code: 'BY2', cat: 'dither' },
@@ -76,6 +77,8 @@ export const FILTERS = [
   { id: 'riso', shaderId: 40, name: 'Riso', code: 'RSO', cat: 'optical' },
   { id: 'cross-process', shaderId: 41, name: 'Cross Process', code: 'XPR', cat: 'optical' },
   { id: 'duotone', shaderId: 42, name: 'Duotone', code: 'DUO', cat: 'optical' },
+  { id: 'anamorphic', shaderId: 52, name: 'Anamorphic', code: 'ANM', cat: 'optical' },
+  { id: 'woodcut', shaderId: 53, name: 'Woodcut', code: 'WDC', cat: 'optical' },
 
   // Weird / Experimental
   { id: 'glitch', shaderId: 43, name: 'Glitch', code: 'GLC', cat: 'weird' },
@@ -84,6 +87,7 @@ export const FILTERS = [
   { id: 'fisheye', shaderId: 46, name: 'Fisheye', code: 'FSH', cat: 'weird' },
   { id: 'posterize-pop', shaderId: 47, name: 'Posterize Pop', code: 'POP', cat: 'weird' },
   { id: 'slit-smear', shaderId: 48, name: 'Slit Smear', code: 'SLM', cat: 'weird' },
+  { id: 'blueprint', shaderId: 55, name: 'Blueprint', code: 'BLP', cat: 'weird' },
 ];
 
 export const FILTER_BY_ID = new Map(FILTERS.map((f) => [f.id, f]));

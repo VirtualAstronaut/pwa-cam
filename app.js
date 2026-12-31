@@ -733,6 +733,84 @@ vec3 applyFilter(vec3 base, vec2 uv, vec2 px) {
     return clamp(mix(paperCol, inkCol, printed * 0.90), 0.0, 1.0);
   }
 
+  // 52: Anamorphic (cinema contrast + horizontal blue flare streak across bright lights)
+  if (uFilter == 52) {
+    vec3 c = sCurve(base, 0.42);
+    float g = luma(c);
+    // Subtle teal-shadow / warm-highlight cinema grade.
+    c *= mix(vec3(0.90, 1.01, 1.08), vec3(1.06, 1.01, 0.93), smoothstep(0.20, 0.85, g));
+    c = adjustSat(c, 1.04);
+    // Compact 7-tap wide horizontal blue flare streak triggered by bright spots.
+    float streak = 0.0;
+    for (int i = -3; i <= 3; i++) {
+      float ox = float(i) * 0.022;
+      vec3 s = sampleSrc(clamp(uv + vec2(ox, 0.0), 0.002, 0.998));
+      float w = 1.0 - abs(float(i)) / 4.0;
+      streak += max(luma(s) - 0.72, 0.0) * w;
+    }
+    c += vec3(0.16, 0.46, 0.98) * streak * 0.42;
+    // Soft oval anamorphic vignette.
+    float oval = 1.0 - dot(centered * vec2(0.85, 1.15), centered * vec2(0.85, 1.15)) * 0.95;
+    return clamp(c * mix(0.76, 1.0, oval) + grain * 0.018, 0.0, 1.0);
+  }
+
+  // 53: Woodcut (carved relief-print lines + crisp Sobel ink contours)
+  if (uFilter == 53) {
+    float g = smoothstep(0.06, 0.94, luma(base));
+    vec2 t = 1.35 / uRes;
+    float gx = luma(sampleSrc(uv + vec2(t.x, 0.0))) - luma(sampleSrc(uv - vec2(t.x, 0.0)));
+    float gy = luma(sampleSrc(uv + vec2(0.0, t.y))) - luma(sampleSrc(uv - vec2(0.0, t.y)));
+    float edge = smoothstep(0.08, 0.22, length(vec2(gx, gy)));
+    // Slight wavy horizontal chisel marks whose width follows darkness.
+    float carveFreq = max(4.0, floor(minDim / 96.0));
+    float wave = sin(px.x * 0.09 + g * 3.0) * 0.45;
+    float band = abs(fract((px.y + wave) / carveFreq) - 0.5);
+    float groove = step(band, (1.0 - g) * 0.48);
+    // Secondary cross-cut in deepest shadows.
+    float band2 = abs(fract((px.x * 0.7 + px.y * 0.7) / (carveFreq * 1.1)) - 0.5);
+    float crossCut = step(band2, max(0.0, (0.34 - g)) * 1.15);
+    float inkMask = clamp(max(max(groove, crossCut), edge), 0.0, 1.0);
+    vec3 ivory = vec3(0.95, 0.925, 0.865);
+    vec3 inkWood = vec3(0.085, 0.075, 0.07);
+    return mix(ivory, inkWood, inkMask);
+  }
+
+  // 54: Teletext (chunky 8-color broadcast TV palette + hard scanlines)
+  if (uFilter == 54) {
+    float bh = max(4.0, floor(minDim / 68.0));
+    float bw = bh * 1.25;
+    vec2 cell = floor(vec2(px.x / bw, px.y / bh));
+    vec2 puv = vec2((cell.x + 0.5) * bw, (cell.y + 0.5) * bh) / uRes;
+    vec3 c = adjustSat(sampleSrc(puv), 1.35);
+    float d = (bayer2(cell) - 0.5) * 0.28;
+    // Quantize each RGB channel to 0 or 1 -> iconic 8-color broadcast palette.
+    c = step(0.50, clamp(c + d, 0.0, 1.0));
+    float scan = 0.82 + 0.18 * sin(px.y * 1.9);
+    // Faint horizontal broadcast phosphor bleed.
+    c = mix(c, adjustSat(sampleSrc(puv), 1.1), 0.08);
+    return clamp(c * scan, 0.0, 1.0);
+  }
+
+  // 55: Blueprint (technical white/cyan Sobel wireframe on Prussian navy + drafting grid)
+  if (uFilter == 55) {
+    vec2 t = 1.4 / uRes;
+    float gx = luma(sampleSrc(uv + vec2(t.x, 0.0))) - luma(sampleSrc(uv - vec2(t.x, 0.0)));
+    float gy = luma(sampleSrc(uv + vec2(0.0, t.y))) - luma(sampleSrc(uv - vec2(0.0, t.y)));
+    float edge = smoothstep(0.055, 0.20, length(vec2(gx, gy)));
+    float g = smoothstep(0.10, 0.90, luma(base));
+    // Subtle drafting grid lines.
+    float stepPx = max(24.0, floor(minDim / 14.0));
+    vec2 gridF = abs(fract(px / stepPx) - 0.5);
+    float gridMinor = 1.0 - smoothstep(0.46, 0.495, max(gridF.x, gridF.y));
+    vec2 majF = abs(fract(px / (stepPx * 4.0)) - 0.5);
+    float gridMajor = 1.0 - smoothstep(0.48, 0.498, max(majF.x, majF.y));
+    vec3 navy = mix(vec3(0.04, 0.14, 0.31), vec3(0.07, 0.25, 0.49), g * 0.65);
+    vec3 lineCol = vec3(0.84, 0.95, 1.0);
+    vec3 c = navy + lineCol * (gridMinor * 0.08 + gridMajor * 0.14);
+    c = mix(c, lineCol, edge * 0.95);
+    return clamp(c, 0.0, 1.0);
+  }
+
   return base;
 }
 
