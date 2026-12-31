@@ -936,9 +936,18 @@ function wireEvents() {
     ensureCameraLive();
   });
 
-  els.quickToggle.addEventListener('click', () => {
+  els.quickToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
     state.quickOpen = !state.quickOpen;
     syncUIState();
+  });
+
+  els.quickTray.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', () => {
+    if (state.quickOpen) {
+      state.quickOpen = false;
+      syncUIState();
+    }
   });
 
   els.favBtn.addEventListener('click', toggleFavorite);
@@ -1103,6 +1112,9 @@ function wireEvents() {
         state.menuOpen = false;
         syncUIState();
         requestAnimationFrame(rails.recenter);
+      } else if (state.quickOpen) {
+        state.quickOpen = false;
+        syncUIState();
       } else if (!els.lightbox.hidden) closeLightbox();
       else if (!els.galleryModal.hidden) {
         els.galleryModal.hidden = true;
