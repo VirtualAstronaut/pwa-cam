@@ -1,4 +1,4 @@
-const CACHE = 'pwa-cam-v18';
+const CACHE = 'pwa-cam-v19';
 const ASSETS = [
   './',
   './index.html',

@@ -852,57 +852,55 @@ function randomizeFilter() {
 }
 
 function bindViewfinderGestures() {
-  const pointers = new Map();
-  let startEv = 0;
+  let activeId = null;
+  let axis = null; // null | 'ev' | 'zoom'
+  let startX = 0;
   let startY = 0;
-  let evDragging = false;
-  let startDist = 0;
+  let startEv = 0;
   let startZoom = 1;
   let lastTap = 0;
 
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
   els.vfStage.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 1) {
-      startY = e.clientY;
-      startEv = state.exposure;
-      evDragging = false;
-    } else if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      startDist = Math.max(10, dist(a, b));
-      startZoom = state.pinchZoom;
-      evDragging = false;
-    }
+    if (e.target.closest('button') || activeId !== null) return;
+    activeId = e.pointerId;
+    axis = null;
+    startX = e.clientX;
+    startY = e.clientY;
+    startEv = state.exposure;
+    startZoom = state.pinchZoom;
+    if (els.vfStage.setPointerCapture) els.vfStage.setPointerCapture(e.pointerId);
   });
 
   els.vfStage.addEventListener('pointermove', (e) => {
-    if (!pointers.has(e.pointerId)) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const z = Math.max(1.0, Math.min(4.0, startZoom * (dist(a, b) / startDist)));
+    if (e.pointerId !== activeId) return;
+    const dx = e.clientX - startX;
+    const dy = startY - e.clientY;
+
+    if (!axis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+      axis = Math.abs(dx) > Math.abs(dy) ? 'zoom' : 'ev';
+    }
+
+    if (axis === 'zoom') {
+      const z = Math.max(1.0, Math.min(4.0, startZoom + dx / 90));
       state.pinchZoom = Math.round(z * 10) / 10;
       syncUIState();
       showVfBadge(`ZOOM ${state.pinchZoom.toFixed(1)}×`);
-    } else if (pointers.size === 1) {
-      const dy = startY - e.clientY;
-      if (Math.abs(dy) > 10 || evDragging) {
-        evDragging = true;
-        const ev = Math.max(-2.0, Math.min(2.0, startEv + dy / 90));
-        state.exposure = Math.round(ev * 10) / 10;
-        syncUIState();
-        showVfBadge(`EV ${formatEv(state.exposure)}`);
-      }
+    } else if (axis === 'ev') {
+      const ev = Math.max(-2.0, Math.min(2.0, startEv + dy / 90));
+      state.exposure = Math.round(ev * 10) / 10;
+      syncUIState();
+      showVfBadge(`EV ${formatEv(state.exposure)}`);
     }
   });
 
   const end = (e) => {
-    const wasTap = pointers.size === 1 && !evDragging;
-    pointers.delete(e.pointerId);
-    if (pointers.size < 2) startDist = 0;
-    if (pointers.size === 0) evDragging = false;
+    if (e.pointerId !== activeId) return;
+    const wasTap = !axis;
+    activeId = null;
+    axis = null;
+    if (els.vfStage.hasPointerCapture && els.vfStage.hasPointerCapture(e.pointerId)) {
+      els.vfStage.releasePointerCapture(e.pointerId);
+    }
     if (wasTap && !e.target.closest('button')) {
       const now = Date.now();
       if (now - lastTap < 300) {
