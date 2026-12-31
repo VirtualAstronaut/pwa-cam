@@ -36,12 +36,17 @@ function openDB() {
 export async function dbAdd(item) {
   // Store ArrayBuffer instead of Blob: iOS Safari WebKit frequently rejects Blob writes in IDB.
   const data = item.blob ? await item.blob.arrayBuffer() : item.data;
+  const rawData = item.rawBlob ? await item.rawBlob.arrayBuffer() : (item.rawData || null);
   const stored = {
     type: item.type,
     mime: item.mime,
     data,
+    rawData,
     name: item.name,
     filter: item.filter,
+    filterId: item.filterId || 'normal',
+    strength: item.strength ?? 100,
+    exposure: item.exposure ?? 0,
     ratio: item.ratio,
     createdAt: item.createdAt,
   };
@@ -64,6 +69,7 @@ export async function dbList() {
       const rows = req.result.reverse().map((row) => ({
         ...row,
         blob: row.blob instanceof Blob ? row.blob : new Blob([row.data], { type: row.mime || 'image/jpeg' }),
+        rawBlob: row.rawData ? new Blob([row.rawData], { type: 'image/jpeg' }) : null,
       }));
       resolve(rows);
     };

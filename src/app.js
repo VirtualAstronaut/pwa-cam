@@ -236,7 +236,7 @@ function resizeCanvasForSource(srcW, srcH) {
   return computeCrop(srcW, srcH, els.canvas.width, els.canvas.height, effectiveZoom());
 }
 
-function renderSource(source, srcW, srcH, filterId, strength, mirror, targetW, targetH, zoom = effectiveZoom()) {
+function renderSource(source, srcW, srcH, filterId, strength, mirror, targetW, targetH, zoom = effectiveZoom(), exposure = state.exposure) {
   const crop = targetW && targetH
     ? computeCrop(srcW, srcH, targetW, targetH, zoom)
     : resizeCanvasForSource(srcW, srcH);
@@ -258,7 +258,7 @@ function renderSource(source, srcW, srcH, filterId, strength, mirror, targetW, t
   gl.uniform1i(uniforms.uFilter, f.shaderId);
   gl.uniform1f(uniforms.uStrength, strength);
   gl.uniform1f(uniforms.uMirror, mirror ? 1.0 : 0.0);
-  gl.uniform1f(uniforms.uExposure, state.exposure);
+  gl.uniform1f(uniforms.uExposure, exposure);
   gl.uniform1f(uniforms.uTime, (performance.now() - startedAt) / 1000);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
@@ -502,16 +502,31 @@ async function capturePhotoNow() {
   const zoom = effectiveZoom();
   const [outW, outH] = captureDimensions(srcW, srcH, zoom);
 
+  const needsRaw = filter.id !== 'normal' || state.exposure !== 0;
   let outCanvas = null;
+  let rawCanvas = null;
+
+  if (needsRaw) {
+    // Capture unfiltered zero-EV frame first so RE-EDIT is truly non-destructive.
+    renderSource(src, srcW, srcH, 'normal', 1.0, state.mirror, outW, outH, zoom, 0.0);
+    rawCanvas = document.createElement('canvas');
+    rawCanvas.width = outW;
+    rawCanvas.height = outH;
+    rawCanvas.getContext('2d').drawImage(els.canvas, 0, 0);
+  }
+
   if (filter.stillDither) {
-    renderSource(src, srcW, srcH, 'normal', 1.0, state.mirror, outW, outH, zoom);
-    const snap = document.createElement('canvas');
-    snap.width = outW;
-    snap.height = outH;
-    snap.getContext('2d').drawImage(els.canvas, 0, 0);
+    let snap = rawCanvas;
+    if (state.exposure !== 0 || !snap) {
+      renderSource(src, srcW, srcH, 'normal', 1.0, state.mirror, outW, outH, zoom, state.exposure);
+      snap = document.createElement('canvas');
+      snap.width = outW;
+      snap.height = outH;
+      snap.getContext('2d').drawImage(els.canvas, 0, 0);
+    }
     outCanvas = applyErrorDiffusion(snap, filter.stillDither, state.strength / 100);
   } else {
-    renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, outW, outH, zoom);
+    renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, outW, outH, zoom, state.exposure);
     outCanvas = document.createElement('canvas');
     outCanvas.width = outW;
     outCanvas.height = outH;
@@ -519,7 +534,7 @@ async function capturePhotoNow() {
   }
 
   // Restore live viewfinder size immediately.
-  renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, prevW, prevH, zoom);
+  renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, prevW, prevH, zoom, state.exposure);
 
   const quality = state.staticImage ? 0.95 : 0.92;
   const blob = await new Promise((res) => outCanvas.toBlob(res, 'image/jpeg', quality));
@@ -528,12 +543,20 @@ async function capturePhotoNow() {
     return;
   }
 
+  const rawBlob = rawCanvas
+    ? await new Promise((res) => rawCanvas.toBlob(res, 'image/jpeg', quality))
+    : null;
+
   await saveCapture({
     type: 'image',
     mime: 'image/jpeg',
     blob,
+    rawBlob,
     name: `pwa-cam_${filter.id}_${stamp()}.jpg`,
     filter: filter.name,
+    filterId: filter.id,
+    strength: state.strength,
+    exposure: state.exposure,
     ratio: state.ratio,
     createdAt: Date.now(),
   });
@@ -1214,23 +1237,27 @@ function wireEvents() {
   els.lightboxClose.addEventListener('click', closeLightbox);
   els.lightboxEdit.addEventListener('click', () => {
     if (!activeItem || activeItem.type !== 'image') return;
-    const url = URL.createObjectURL(activeItem.blob);
+    const item = activeItem;
+    const hasOriginal = !!(item.rawBlob || item.filterId === 'normal');
+    const sourceBlob = item.rawBlob || item.blob;
+    const url = URL.createObjectURL(sourceBlob);
     const img = new Image();
     img.onload = () => {
       stopStream();
       state.staticImage = img;
       state.mirror = false;
-      state.exposure = 0;
       state.pinchZoom = 1.0;
+      state.strength = hasOriginal ? (item.strength ?? 100) : 100;
+      state.exposure = hasOriginal ? (item.exposure ?? 0) : 0;
       els.emptyState.hidden = true;
       closeLightbox();
       selectMode = false;
       selectedIds.clear();
       els.galleryModal.hidden = true;
       revokeGalleryUrls();
-      syncUIState();
+      rails.jumpToFilter(hasOriginal ? (item.filterId || 'normal') : 'normal');
       URL.revokeObjectURL(url);
-      toast('Loaded into viewfinder');
+      toast(hasOriginal ? 'Editing original frame' : 'Original unavailable · editing copy');
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
