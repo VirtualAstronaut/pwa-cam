@@ -4,7 +4,14 @@ import fs from 'node:fs';
 
 import { CATEGORIES, FILTERS, FILTER_BY_ID, applyErrorDiffusion } from '../src/filters.js';
 import { VERT_SRC, FRAG_SRC, computeCrop } from '../src/shaders.js';
-import { crc32Bytes, buildZipBlob } from '../src/gallery.js';
+import { dbAdd, dbList, dbDelete, dbClear, crc32Bytes, buildZipBlob } from '../src/gallery.js';
+import { createRailSelector } from '../src/rails.js';
+
+test('gallery and rail module exports exist', () => {
+  for (const fn of [dbAdd, dbList, dbDelete, dbClear, crc32Bytes, buildZipBlob, createRailSelector]) {
+    assert.equal(typeof fn, 'function');
+  }
+});
 
 test('filter catalog and shader branches stay in sync', () => {
   assert.ok(CATEGORIES.length > 0);

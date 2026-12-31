@@ -17,7 +17,7 @@ function openDB() {
   });
 }
 
-async function dbAdd(item) {
+export async function dbAdd(item) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
