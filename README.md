@@ -42,3 +42,7 @@ node --test
 - Static HTML/CSS/JS — no build step, deployed directly to GitHub Pages.
 - Camera access requires HTTPS (GitHub Pages) or `localhost`.
 - Video recording falls back cleanly between WebM (VP9/VP8) and MP4 depending on browser support.
+
+## License
+
+[GNU General Public License v3.0](./LICENSE) (`GPL-3.0-or-later`). Copyright (C) 2026–2027 Sujal Abhani. Derivative works and redistributed copies must also be open source under GPLv3.
