@@ -7,7 +7,7 @@ Live: https://virtualastronaut.github.io/pwa-cam/
 ## Features
 
 - **WebGL2 GPU pipeline** for live 60fps filters, plus exact **JS error diffusion** on shutter capture for Atkinson and Floyd-Steinberg (no shimmering noise in the viewfinder).
-- **43 filters across 8 categories** (plus `Normal`) on a two-tier stacked linear selector with momentum scrolling and a single **Strength** slider in `···`:
+- **49 filters across 9 categories** (plus `Normal`) on a two-tier stacked linear selector with momentum scrolling and a single **Strength** slider in `···`:
   - **B&W:** Mono, Noir, Silvertone, B&W Film, Stark B&W
   - **Nothing:** Glyph Matrix (dot-matrix portrait look), Nothing B&W, Lenticular
   - **iPhone:** iPhone 7 (2016 look), Vivid, Vivid Warm, Vivid Cool, Dramatic, Dramatic Warm, Dramatic Cool, Rich Contrast, Vibrant, Warm, Cool, Cozy, Bright
@@ -16,6 +16,7 @@ Live: https://virtualastronaut.github.io/pwa-cam/
   - **Retro:** Mosaic, Game Boy, CRT
   - **Optical:** Pro-Mist, Aerochrome, Riso, Cross Process, Duotone
   - **Dither:** Bayer 2×2, Bayer 4×4, Bayer 8×8, Halftone, Line Screen, Atkinson\*, Floyd-Steinberg\*
+  - **Weird:** Glitch, Kaleidoscope, Liquid Glass, Fisheye, Posterize Pop, Slit Smear
 - **Camera controls:** Starts on **rear camera**, front/rear switch, mirror toggle, steady-viewfinder aspect-ratio zoom (`4:3`, `1:1`, `16:9`), **Portrait / Landscape** layout toggle, photo shutter, **non-blocking batch save (ZIP export)** or instant download, video recording (`MediaRecorder`), and an offline **IndexedDB gallery**.
 - **Two UI modes (`···` menu):** Minimalist grid (Light/Dark) and Realistic Camera Body, plus **Strength** slider and **Batch / Instant** save mode.
 - **Shortcuts:** `Space` photo · `R` record · `M` mirror · `Esc` close modal.

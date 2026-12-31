@@ -11,6 +11,7 @@ export const CATEGORIES = [
   { id: 'retro', label: 'Retro' },
   { id: 'optical', label: 'Optical' },
   { id: 'dither', label: 'Dither' },
+  { id: 'weird', label: 'Weird' },
 ];
 
 export const FILTERS = [
@@ -72,6 +73,14 @@ export const FILTERS = [
   { id: 'riso', shaderId: 40, name: 'Riso', code: 'RSO', cat: 'optical' },
   { id: 'cross-process', shaderId: 41, name: 'Cross Process', code: 'XPR', cat: 'optical' },
   { id: 'duotone', shaderId: 42, name: 'Duotone', code: 'DUO', cat: 'optical' },
+
+  // Weird / Experimental
+  { id: 'glitch', shaderId: 43, name: 'Glitch', code: 'GLC', cat: 'weird' },
+  { id: 'kaleidoscope', shaderId: 44, name: 'Kaleidoscope', code: 'KLD', cat: 'weird' },
+  { id: 'liquid-glass', shaderId: 45, name: 'Liquid Glass', code: 'LIQ', cat: 'weird' },
+  { id: 'fisheye', shaderId: 46, name: 'Fisheye', code: 'FSH', cat: 'weird' },
+  { id: 'posterize-pop', shaderId: 47, name: 'Posterize Pop', code: 'POP', cat: 'weird' },
+  { id: 'slit-smear', shaderId: 48, name: 'Slit Smear', code: 'SLM', cat: 'weird' },
 ];
 
 export const FILTER_BY_ID = new Map(FILTERS.map((f) => [f.id, f]));
