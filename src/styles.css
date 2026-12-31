@@ -1424,6 +1424,24 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid var(--line);
 }
 
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.lightbox-bar .btn {
+  flex: 1 1 auto;
+  text-align: center;
+  min-width: 56px;
+}
+
+.lightbox-bar .btn[hidden] { display: none; }
+
 /* Toast — top-center so it never obscures the shutter or utility bar */
 .toast {
   position: fixed;
