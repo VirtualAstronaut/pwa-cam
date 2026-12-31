@@ -28,6 +28,12 @@ Live: https://virtualastronaut.github.io/pwa-cam/
 npx serve .
 ```
 
+## Tests
+
+```sh
+node --test
+```
+
 ## Notes
 
 - Static HTML/CSS/JS — no build step, deployed directly to GitHub Pages.
