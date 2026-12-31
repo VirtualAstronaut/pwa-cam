@@ -381,10 +381,23 @@ function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 }
 
-function captureDimensions() {
+function captureDimensions(srcW, srcH, zoom = 1.0) {
   const r = RATIO_VAL[state.ratio];
   const isPortrait = state.orient === 'portrait' && r !== 1;
   const aspect = isPortrait ? 1 / r : r;
+
+  // Imported photos export at native cropped resolution (capped safely at GPU texture limit / 4096px).
+  if (state.staticImage && srcW > 0 && srcH > 0) {
+    const maxTex = Math.min((gl && gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096, 4096);
+    const srcA = srcW / srcH;
+    let cropW = srcA > aspect ? srcH * aspect : srcW;
+    let cropH = srcA > aspect ? srcH : srcW / aspect;
+    cropW = Math.max(16, cropW / zoom);
+    cropH = Math.max(16, cropH / zoom);
+    const scale = Math.min(1, maxTex / Math.max(cropW, cropH));
+    return [Math.round(cropW * scale), Math.round(cropH * scale)];
+  }
+
   const maxLong = 1280;
   if (aspect >= 1) {
     return [maxLong, Math.round(maxLong / aspect)];
@@ -396,10 +409,11 @@ async function saveCapture(record) {
   try {
     await dbAdd(record);
     await refreshGalleryCount();
-  } catch {
-    // Fallback to immediate download only if IndexedDB rejects (e.g. storage full).
+  } catch (err) {
+    console.warn('IndexedDB save failed:', err);
     downloadBlob(record.blob, record.name);
-    toast('Saved directly (gallery full)');
+    const isQuota = err && (err.name === 'QuotaExceededError' || err.code === 22);
+    toast(isQuota ? 'Gallery full · saved directly' : `Saved directly (${err?.name || 'storage error'})`);
     return;
   }
 
@@ -477,8 +491,8 @@ async function capturePhotoNow() {
   const srcH = state.staticImage ? state.staticImage.naturalHeight : els.video.videoHeight;
   const prevW = els.canvas.width;
   const prevH = els.canvas.height;
-  const [outW, outH] = captureDimensions();
   const zoom = effectiveZoom();
+  const [outW, outH] = captureDimensions(srcW, srcH, zoom);
 
   let outCanvas = null;
   if (filter.stillDither) {
@@ -499,7 +513,8 @@ async function capturePhotoNow() {
   // Restore live viewfinder size immediately.
   renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, prevW, prevH, zoom);
 
-  const blob = await new Promise((res) => outCanvas.toBlob(res, 'image/jpeg', 0.92));
+  const quality = state.staticImage ? 0.95 : 0.92;
+  const blob = await new Promise((res) => outCanvas.toBlob(res, 'image/jpeg', quality));
   if (!blob) {
     toast('Capture failed');
     return;
@@ -1169,6 +1184,7 @@ rails.init();
 wireEvents();
 refreshGalleryCount();
 registerSW();
+navigator.storage?.persist?.().catch(() => {});
 
 if (initGL()) {
   requestAnimationFrame(renderLoop);

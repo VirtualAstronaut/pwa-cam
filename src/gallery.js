@@ -2,9 +2,11 @@
 
 const DB_NAME = 'pwa_cam_gallery';
 const STORE = 'media';
+let dbPromise = null;
 
 function openDB() {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -12,18 +14,44 @@ function openDB() {
         db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
   });
+  return dbPromise;
 }
 
 export async function dbAdd(item) {
+  // Store ArrayBuffer instead of Blob: iOS Safari WebKit frequently rejects Blob writes in IDB.
+  const data = item.blob ? await item.blob.arrayBuffer() : item.data;
+  const stored = {
+    type: item.type,
+    mime: item.mime,
+    data,
+    name: item.name,
+    filter: item.filter,
+    ratio: item.ratio,
+    createdAt: item.createdAt,
+  };
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).add(item);
+    tx.objectStore(STORE).add(stored);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
   });
 }
 
@@ -32,7 +60,13 @@ export async function dbList() {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly');
     const req = tx.objectStore(STORE).getAll();
-    req.onsuccess = () => resolve(req.result.reverse());
+    req.onsuccess = () => {
+      const rows = req.result.reverse().map((row) => ({
+        ...row,
+        blob: row.blob instanceof Blob ? row.blob : new Blob([row.data], { type: row.mime || 'image/jpeg' }),
+      }));
+      resolve(rows);
+    };
     req.onerror = () => reject(req.error);
   });
 }
