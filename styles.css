@@ -409,6 +409,145 @@ button, input {
   color: #f0f0f0;
 }
 
+/* ==========================================================================
+   DUAL-ARCH ROTARY DIAL SELECTOR
+   Outer arch: filter presets · Inner arch: main categories
+   ========================================================================== */
+
+.arch-selector {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 124px;
+  margin: 0 auto;
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.arch-selector[hidden],
+.flat-selector[hidden] { display: none; }
+
+.flat-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arch-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.arch-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.arch-tick {
+  stroke: var(--muted);
+  stroke-width: 0.75;
+  opacity: 0.55;
+}
+
+.arch-tick.major {
+  stroke: var(--fg);
+  stroke-width: 1.1;
+  opacity: 0.85;
+}
+
+.arch-needle {
+  fill: var(--fg);
+}
+
+#app[data-ui="camera"] .arch-needle {
+  fill: #cf2a20;
+}
+
+.arch-ring {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.arch-selector {
+  cursor: grab;
+}
+
+.arch-selector.dragging { cursor: grabbing; }
+
+.arch-selector.dragging .arch-label {
+  transition: none;
+}
+
+.arch-label {
+  position: absolute;
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 3px 7px;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 0;
+  transform-origin: center center;
+  transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              top 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.2s ease,
+              color 0.14s ease,
+              background-color 0.14s ease,
+              border-color 0.14s ease;
+}
+
+.arch-label-out {
+  font-size: 11px;
+  color: var(--fg);
+}
+
+.arch-label-out.active {
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
+  border-color: var(--line-strong);
+  font-weight: 700;
+}
+
+.arch-label-out.centered:not(.active) {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.arch-label-in {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.arch-label-in.active {
+  color: var(--fg);
+  border-bottom: 1px solid var(--line-strong);
+  font-weight: 700;
+}
+
+#app[data-ui="camera"] .arch-track { stroke: #403c36; }
+#app[data-ui="camera"] .arch-label { border-radius: 2px; }
+#app[data-ui="camera"] .arch-label-out.active {
+  background: linear-gradient(180deg, #e5e0d6 0%, #c8c2b6 100%);
+  color: #121110;
+  border-color: #9e988c;
+}
+#app[data-ui="camera"] .arch-label-in.active {
+  color: #ece8e0;
+  border-bottom-color: #cf2a20;
+}
+
 /* Control deck */
 .control-deck {
   display: flex;
@@ -1086,6 +1225,9 @@ input[type="range"]::-moz-range-thumb {
 
 /* Small screens */
 @media (max-width: 560px) {
+  .arch-selector { height: 108px; }
+  .arch-label-out { font-size: 10.5px; padding: 2px 6px; }
+  .arch-label-in { font-size: 9px; padding: 2px 5px; }
   #app { padding: calc(6px + var(--safe-t)) 6px calc(8px + var(--safe-b)); }
   #app[data-ui="minimal"] .chassis { padding: 8px; }
   #app[data-ui="camera"] .chassis { padding: 12px 10px 14px; border-radius: 10px; }

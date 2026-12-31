@@ -535,6 +535,17 @@ async function buildZipBlob(items) {
   return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' });
 }
 
+// ---------- Arch Dial Config ----------
+
+const INNER_CATS = [{ id: 'normal', label: 'Normal' }, ...CATEGORIES];
+const ARCH_CX = 180;
+const ARCH_CY = 198;
+const ARCH_H = 128;
+const ARCH_R_OUT = 152;
+const ARCH_R_IN = 108;
+const ARCH_STEP_OUT = 31; // deg between presets on outer arch
+const ARCH_STEP_IN = 30;  // deg between categories on inner arch
+
 // ---------- State ----------
 
 const RATIOS = ['4:3', '1:1', '16:9'];
@@ -544,12 +555,16 @@ const RATIO_ZOOM = { '16:9': 1.0, '4:3': 1.18, '1:1': 1.38 };
 const defaultOrient = window.innerHeight >= window.innerWidth ? 'portrait' : 'landscape';
 
 const state = {
-  uiMode: localStorage.getItem('pwa_cam_ui') || 'minimal',       // 'minimal' | 'camera'
-  theme: localStorage.getItem('pwa_cam_theme') || 'dark',        // 'dark' | 'light'
-  orient: localStorage.getItem('pwa_cam_orient') || defaultOrient, // 'portrait' | 'landscape'
-  saveMode: localStorage.getItem('pwa_cam_save') || 'batch',     // 'batch' | 'instant'
+  uiMode: localStorage.getItem('pwa_cam_ui') || 'minimal',           // 'minimal' | 'camera'
+  theme: localStorage.getItem('pwa_cam_theme') || 'dark',            // 'dark' | 'light'
+  orient: localStorage.getItem('pwa_cam_orient') || defaultOrient,   // 'portrait' | 'landscape'
+  saveMode: localStorage.getItem('pwa_cam_save') || 'batch',         // 'batch' | 'instant'
+  selectorMode: localStorage.getItem('pwa_cam_selector') || 'dial',  // 'dial' | 'bar'
   menuOpen: false,
   cat: 'bw',
+  innerCat: 'normal', // Highlighted category on inner arch ('normal' | cat.id)
+  outerIndex: 0,      // Active center index on outer arch (float while dragging)
+  innerIndex: 0,      // Active center index on inner arch (float while dragging)
   filterId: 'normal',
   strength: 100,
   ratio: '4:3',
@@ -564,6 +579,8 @@ const state = {
   recTimer: null,
   galleryUrls: [],
   batchItems: [],
+  cameraStarting: false,
+  glLost: false,
 };
 
 // ---------- DOM ----------
@@ -586,7 +603,13 @@ const els = {
   themeRow: $('theme-row'),
   themeToggle: $('theme-toggle'),
   saveModeBtn: $('save-mode-btn'),
+  selectorModeBtn: $('selector-mode-btn'),
   menuExportBtn: $('menu-export-btn'),
+  archSelector: $('arch-selector'),
+  archTicks: $('arch-ticks'),
+  archOuter: $('arch-outer'),
+  archInner: $('arch-inner'),
+  flatSelector: $('flat-selector'),
   ratioBtn: $('ratio-btn'),
   camBtn: $('cam-btn'),
   mirrorBtn: $('mirror-btn'),
@@ -745,7 +768,7 @@ function renderSource(source, srcW, srcH, filterId, strength, mirror, targetW, t
 }
 
 function renderLoop(now) {
-  if (gl) {
+  if (gl && !state.glLost) {
     if (state.staticImage) {
       els.emptyState.hidden = true;
       renderSource(
@@ -790,10 +813,13 @@ function showError(msg) {
 }
 
 async function startCamera() {
+  if (state.cameraStarting) return;
+  state.cameraStarting = true;
   state.staticImage = null;
   stopStream();
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    state.cameraStarting = false;
     showError('Camera API unavailable here. Open a photo to test filters.');
     return;
   }
@@ -809,6 +835,8 @@ async function startCamera() {
     });
     state.stream = stream;
     els.video.srcObject = stream;
+    els.video.setAttribute('playsinline', '');
+    els.video.muted = true;
     await els.video.play();
     els.emptyState.hidden = true;
   } catch (err) {
@@ -818,6 +846,21 @@ async function startCamera() {
         ? 'Camera permission blocked. Allow access or open a photo.'
         : 'No camera found. Open a photo to try every filter.'
     );
+  } finally {
+    state.cameraStarting = false;
+  }
+}
+
+// iOS Safari pauses or ends getUserMedia video after opening gallery/lightbox or backgrounding.
+function ensureCameraLive() {
+  if (state.staticImage || state.cameraStarting) return;
+  const track = state.stream?.getVideoTracks?.()[0];
+  if (!state.stream || !track || track.readyState !== 'live') {
+    startCamera();
+    return;
+  }
+  if (els.video.paused || els.video.ended) {
+    els.video.play().catch(() => startCamera());
   }
 }
 
@@ -1120,9 +1163,17 @@ function openLightbox(item, url) {
 }
 
 function closeLightbox() {
+  // Explicitly release any lightbox video session before resuming live camera on iOS Safari.
+  const vid = els.lightboxMedia.querySelector('video');
+  if (vid) {
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+  }
   els.lightbox.hidden = true;
   els.lightboxMedia.innerHTML = '';
   activeItem = null;
+  if (els.galleryModal.hidden) ensureCameraLive();
 }
 
 // ---------- UI Rendering ----------
@@ -1140,6 +1191,7 @@ function syncUIState() {
   els.app.dataset.theme = state.theme;
   els.app.dataset.orient = state.orient;
   els.app.dataset.ratio = state.ratio;
+  els.app.dataset.selector = state.selectorMode;
 
   els.orientToggle.textContent = state.orient === 'portrait' ? 'LAND' : 'PORT';
   els.orientToggle.setAttribute('aria-label', state.orient === 'portrait' ? 'Switch to landscape layout' : 'Switch to portrait layout');
@@ -1147,6 +1199,9 @@ function syncUIState() {
   els.uiToggle.setAttribute('aria-label', state.uiMode === 'minimal' ? 'Switch to camera body UI' : 'Switch to minimal grid UI');
   els.themeToggle.textContent = state.theme === 'dark' ? 'LIGHT' : 'DARK';
   els.themeRow.hidden = state.uiMode === 'camera';
+  els.selectorModeBtn.textContent = state.selectorMode === 'dial' ? 'DIAL' : 'BAR';
+  els.archSelector.hidden = state.selectorMode !== 'dial';
+  els.flatSelector.hidden = state.selectorMode !== 'bar';
   els.saveModeBtn.textContent = state.saveMode === 'batch' ? 'BATCH' : 'INSTANT';
   els.menuExportBtn.hidden = state.batchItems.length === 0;
   els.menuExportBtn.textContent = `SAVE BATCH (${state.batchItems.length})`;
@@ -1175,6 +1230,217 @@ function syncUIState() {
   localStorage.setItem('pwa_cam_theme', state.theme);
   localStorage.setItem('pwa_cam_orient', state.orient);
   localStorage.setItem('pwa_cam_save', state.saveMode);
+  localStorage.setItem('pwa_cam_selector', state.selectorMode);
+}
+
+// ---------- Dual-Arch Rotary Dial Selector ----------
+
+function outerItemsForCat(catId) {
+  if (catId === 'normal') return [FILTER_BY_ID.get('normal')];
+  return FILTERS.filter((f) => f.cat === catId);
+}
+
+function buildArchTicks() {
+  const ns = 'http://www.w3.org/2000/svg';
+  els.archTicks.innerHTML = '';
+  for (let deg = -56; deg <= 56; deg += 4) {
+    const rad = (deg * Math.PI) / 180;
+    const isMajor = deg % 12 === 0;
+    const r1 = 173 + (isMajor ? 0 : 3);
+    const r2 = 182;
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', (ARCH_CX + r1 * Math.sin(rad)).toFixed(1));
+    line.setAttribute('y1', (ARCH_CY - r1 * Math.cos(rad)).toFixed(1));
+    line.setAttribute('x2', (ARCH_CX + r2 * Math.sin(rad)).toFixed(1));
+    line.setAttribute('y2', (ARCH_CY - r2 * Math.cos(rad)).toFixed(1));
+    line.setAttribute('class', isMajor ? 'arch-tick major' : 'arch-tick');
+    els.archTicks.appendChild(line);
+  }
+}
+
+function placeOnArch(el, deg, radius) {
+  const rad = (deg * Math.PI) / 180;
+  const xPct = ((ARCH_CX + radius * Math.sin(rad)) / 360) * 100;
+  const yPct = ((ARCH_CY - radius * Math.cos(rad)) / ARCH_H) * 100;
+  const abs = Math.abs(deg);
+  el.style.left = `${xPct.toFixed(2)}%`;
+  el.style.top = `${yPct.toFixed(2)}%`;
+  el.style.transform = `translate(-50%, -50%) rotate(${(deg * 0.55).toFixed(1)}deg)`;
+  el.style.opacity = abs > 64 ? '0' : (1 - Math.max(0, abs - 18) / 56).toFixed(2);
+  el.style.pointerEvents = abs > 62 ? 'none' : 'auto';
+}
+
+function renderArchInner() {
+  els.archInner.innerHTML = '';
+  const centerIdx = state.innerIndex;
+  INNER_CATS.forEach((cat, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'arch-label arch-label-in';
+    btn.textContent = cat.label;
+    const isActive = cat.id === state.innerCat;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+    placeOnArch(btn, (i - centerIdx) * ARCH_STEP_IN, ARCH_R_IN);
+    btn.addEventListener('click', (e) => {
+      if (e.currentTarget.dataset.dragged === '1') return;
+      selectInnerCat(i);
+    });
+    els.archInner.appendChild(btn);
+  });
+}
+
+function renderArchOuter() {
+  els.archOuter.innerHTML = '';
+  const items = outerItemsForCat(state.innerCat);
+  const centerIdx = state.outerIndex;
+  items.forEach((f, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'arch-label arch-label-out';
+    btn.textContent = f.stillDither ? `${f.name} *` : f.name;
+    btn.title = f.stillDither ? 'Live ordered preview; exact error diffusion on shutter' : f.name;
+    const isActive = state.filterId === f.id;
+    btn.classList.toggle('active', isActive);
+    btn.classList.toggle('centered', Math.round(centerIdx) === i);
+    placeOnArch(btn, (i - centerIdx) * ARCH_STEP_OUT, ARCH_R_OUT);
+    btn.addEventListener('click', (e) => {
+      if (e.currentTarget.dataset.dragged === '1') return;
+      selectOuterPreset(i, true);
+    });
+    els.archOuter.appendChild(btn);
+  });
+}
+
+function updateArchPositionsOnly() {
+  const innerBtns = els.archInner.children;
+  for (let i = 0; i < innerBtns.length; i++) {
+    placeOnArch(innerBtns[i], (i - state.innerIndex) * ARCH_STEP_IN, ARCH_R_IN);
+  }
+  const outerBtns = els.archOuter.children;
+  for (let i = 0; i < outerBtns.length; i++) {
+    placeOnArch(outerBtns[i], (i - state.outerIndex) * ARCH_STEP_OUT, ARCH_R_OUT);
+    outerBtns[i].classList.toggle('centered', Math.round(state.outerIndex) === i);
+  }
+}
+
+function selectInnerCat(idx) {
+  const clamped = Math.max(0, Math.min(INNER_CATS.length - 1, idx));
+  const cat = INNER_CATS[clamped];
+  state.innerIndex = clamped;
+  state.innerCat = cat.id;
+
+  if (cat.id === 'normal') {
+    state.filterId = 'normal';
+    state.strength = 100;
+    state.outerIndex = 0;
+  } else {
+    state.cat = cat.id;
+    const items = outerItemsForCat(cat.id);
+    const activePos = items.findIndex((f) => f.id === state.filterId);
+    state.outerIndex = activePos >= 0 ? activePos : 0;
+    renderCategories();
+    renderFilters();
+  }
+  if (navigator.vibrate) navigator.vibrate(6);
+  renderArchInner();
+  renderArchOuter();
+  syncUIState();
+}
+
+function selectOuterPreset(idx, allowToggleReset = false) {
+  const items = outerItemsForCat(state.innerCat);
+  if (!items.length) return;
+  const clamped = Math.max(0, Math.min(items.length - 1, idx));
+  const f = items[clamped];
+  state.outerIndex = clamped;
+
+  if (allowToggleReset && f.id === 'normal') {
+    state.filterId = 'normal';
+    state.strength = 100;
+    toast('Reset to Normal');
+  } else if (allowToggleReset && state.filterId === f.id) {
+    state.filterId = 'normal';
+    state.strength = 100;
+    toast('Reset to Normal');
+  } else {
+    state.filterId = f.id;
+    if (f.stillDither) toast('Exact diffusion runs on shutter');
+  }
+  if (navigator.vibrate) navigator.vibrate(6);
+  renderFilters();
+  renderArchOuter();
+  syncUIState();
+}
+
+function bindArchDrag(el) {
+  let dragging = false;
+  let moved = false;
+  let isInner = false;
+  let startX = 0;
+  let startIdx = 0;
+  let lastNotch = 0;
+
+  const pxPerStep = () => (isInner ? 56 : 64);
+  const maxIdx = () => (isInner ? INNER_CATS.length - 1 : outerItemsForCat(state.innerCat).length - 1);
+
+  el.addEventListener('pointerdown', (e) => {
+    const rect = el.getBoundingClientRect();
+    isInner = e.clientY - rect.top > rect.height * 0.56;
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startIdx = isInner ? state.innerIndex : state.outerIndex;
+    lastNotch = Math.round(startIdx);
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) > 6) {
+      moved = true;
+      // Only capture pointer once an actual drag starts so native button clicks stay intact.
+      if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+      el.classList.add('dragging');
+    }
+    if (!moved) return;
+    const next = Math.max(-0.25, Math.min(maxIdx() + 0.25, startIdx - dx / pxPerStep()));
+    if (isInner) state.innerIndex = next;
+    else state.outerIndex = next;
+    const notch = Math.max(0, Math.min(maxIdx(), Math.round(next)));
+    if (notch !== lastNotch) {
+      lastNotch = notch;
+      if (navigator.vibrate) navigator.vibrate(4);
+    }
+    updateArchPositionsOnly();
+  });
+
+  const end = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    el.classList.remove('dragging');
+    if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    if (!moved) return;
+    for (const child of el.querySelectorAll('.arch-label')) child.dataset.dragged = '1';
+    setTimeout(() => { for (const child of el.querySelectorAll('.arch-label')) child.dataset.dragged = ''; }, 80);
+    const target = Math.max(0, Math.min(maxIdx(), Math.round(isInner ? state.innerIndex : state.outerIndex)));
+    if (isInner) selectInnerCat(target);
+    else selectOuterPreset(target, false);
+  };
+
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = el.getBoundingClientRect();
+    const inner = e.clientY - rect.top > rect.height * 0.5;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(delta) < 4) return;
+    const dir = delta > 0 ? 1 : -1;
+    if (inner) selectInnerCat(Math.round(state.innerIndex) + dir);
+    else selectOuterPreset(Math.round(state.outerIndex) + dir, false);
+  }, { passive: false });
 }
 
 function renderCategories() {
@@ -1248,6 +1514,13 @@ function wireEvents() {
     syncUIState();
   });
 
+  els.selectorModeBtn.addEventListener('click', () => {
+    state.selectorMode = state.selectorMode === 'dial' ? 'bar' : 'dial';
+    syncUIState();
+    renderArchInner();
+    renderArchOuter();
+  });
+
   els.saveModeBtn.addEventListener('click', () => {
     state.saveMode = state.saveMode === 'batch' ? 'instant' : 'batch';
     syncUIState();
@@ -1282,7 +1555,12 @@ function wireEvents() {
   els.normalBtn.addEventListener('click', () => {
     state.filterId = 'normal';
     state.strength = 100;
+    state.innerCat = 'normal';
+    state.innerIndex = 0;
+    state.outerIndex = 0;
     renderFilters();
+    renderArchInner();
+    renderArchOuter();
     syncUIState();
     toast('Reset to Normal');
   });
@@ -1331,6 +1609,7 @@ function wireEvents() {
   els.galleryClose.addEventListener('click', () => {
     els.galleryModal.hidden = true;
     revokeGalleryUrls();
+    ensureCameraLive();
   });
 
   els.galleryClear.addEventListener('click', async () => {
@@ -1365,6 +1644,7 @@ function wireEvents() {
       else if (!els.galleryModal.hidden) {
         els.galleryModal.hidden = true;
         revokeGalleryUrls();
+        ensureCameraLive();
       }
     } else if (e.code === 'Space' && els.galleryModal.hidden && els.lightbox.hidden) {
       e.preventDefault();
@@ -1376,6 +1656,27 @@ function wireEvents() {
       syncUIState();
     }
   });
+
+  // Resume camera automatically when returning from iOS photo viewer / app switcher / tabs.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && els.galleryModal.hidden && els.lightbox.hidden) ensureCameraLive();
+  });
+  window.addEventListener('pageshow', () => {
+    if (els.galleryModal.hidden && els.lightbox.hidden) ensureCameraLive();
+  });
+  window.addEventListener('focus', () => {
+    if (els.galleryModal.hidden && els.lightbox.hidden) ensureCameraLive();
+  });
+
+  els.canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    state.glLost = true;
+  });
+  els.canvas.addEventListener('webglcontextrestored', () => {
+    state.glLost = false;
+    initGL();
+    ensureCameraLive();
+  });
 }
 
 // ---------- Boot ----------
@@ -1386,6 +1687,10 @@ function registerSW() {
   }
 }
 
+buildArchTicks();
+renderArchInner();
+renderArchOuter();
+bindArchDrag(els.archSelector);
 syncUIState();
 renderCategories();
 renderFilters();
