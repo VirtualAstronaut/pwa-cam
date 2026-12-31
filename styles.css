@@ -1,0 +1,1017 @@
+/* ==========================================================================
+   pwa-cam styles
+   1) Minimalist Mode (default): strict B&W futuristic grid, hairline buttons
+   2) Realistic Camera Body Mode: Leica/Fujifilm/Braun tactile industrial design
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button, input {
+  font-family: inherit;
+  color: inherit;
+}
+
+#source-video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   MINIMALIST THEME TOKENS (Strict Black & White)
+   ========================================================================== */
+
+#app[data-ui="minimal"][data-theme="dark"] {
+  --bg: #050505;
+  --fg: #f5f5f5;
+  --muted: #8a8a8a;
+  --surface: #0a0a0a;
+  --line: #2a2a2a;
+  --line-strong: #f5f5f5;
+  --grid-minor: rgba(255, 255, 255, 0.065);
+  --grid-major: rgba(255, 255, 255, 0.14);
+  --btn-active-bg: #f5f5f5;
+  --btn-active-fg: #050505;
+  --accent-rec: #ff2e2e;
+}
+
+#app[data-ui="minimal"][data-theme="light"] {
+  --bg: #fafafa;
+  --fg: #0a0a0a;
+  --muted: #666666;
+  --surface: #ffffff;
+  --line: #d4d4d4;
+  --line-strong: #0a0a0a;
+  --grid-minor: rgba(0, 0, 0, 0.055);
+  --grid-major: rgba(0, 0, 0, 0.13);
+  --btn-active-bg: #0a0a0a;
+  --btn-active-fg: #fafafa;
+  --accent-rec: #d91c1c;
+}
+
+#app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(12px + var(--safe-b)) calc(10px + var(--safe-l));
+  background-color: var(--bg);
+  color: var(--fg);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Futuristic architectural B&W grid background (Minimal mode) */
+#app[data-ui="minimal"] {
+  background-image:
+    linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+  background-size: 140px 140px, 140px 140px, 28px 28px, 28px 28px;
+  background-position: -1px -1px;
+}
+
+/* ==========================================================================
+   SHARED LAYOUT
+   ========================================================================== */
+
+.chassis {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#app[data-ui="minimal"] .chassis {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line);
+  padding: 12px;
+}
+
+.screw, .red-dot, .brand-sub, .hud-lcd {
+  display: none;
+}
+
+/* Top bar */
+.top-deck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.14em;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.top-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* Hairline buttons (Minimal) */
+.btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 7px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 0;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.btn:hover {
+  border-color: var(--line-strong);
+}
+
+.btn.active {
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
+  border-color: var(--line-strong);
+}
+
+.btn-sm {
+  padding: 5px 9px;
+  font-size: 10px;
+}
+
+.btn-icon {
+  position: relative;
+}
+
+.badge {
+  margin-left: 3px;
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+/* Viewfinder */
+.vf-bezel {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: #000;
+}
+
+.vf-stage {
+  position: relative;
+  width: 100%;
+  max-height: 58dvh;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #000;
+}
+
+#app[data-ratio="1:1"] .vf-stage {
+  aspect-ratio: 1 / 1;
+  max-width: 58dvh;
+}
+
+#app[data-ratio="4:3"] .vf-stage {
+  aspect-ratio: 4 / 3;
+}
+
+#app[data-ratio="16:9"] .vf-stage {
+  aspect-ratio: 16 / 9;
+}
+
+#viewfinder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flash.go {
+  animation: shutterFlash 220ms ease-out;
+}
+
+@keyframes shutterFlash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+/* Optical corner marks */
+.vf-guides {
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+}
+
+.vf-guides .corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+}
+
+.vf-guides .tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.vf-guides .tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.vf-guides .bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.vf-guides .br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+.vf-guides .crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  opacity: 0.3;
+  background:
+    linear-gradient(#fff, #fff) center / 1px 100% no-repeat,
+    linear-gradient(#fff, #fff) center / 100% 1px no-repeat;
+}
+
+.rec-indicator {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #fff;
+  background: rgba(18, 18, 18, 0.82);
+  border: 1px solid var(--accent-rec);
+  padding: 3px 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rec-indicator[hidden] { display: none; }
+
+.rec-indicator::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-rec);
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to { opacity: 0.2; }
+}
+
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  background: rgba(8, 8, 8, 0.92);
+  color: #f0f0f0;
+  text-align: center;
+  font-size: 12px;
+}
+
+.empty-state[hidden] { display: none; }
+
+.empty-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.empty-state .btn {
+  border-color: #666;
+  color: #f0f0f0;
+}
+
+/* Control deck */
+.control-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cat-row::-webkit-scrollbar { display: none; }
+
+.cat-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.cat-tab {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cat-tab:hover { color: var(--fg); }
+
+.cat-tab.active {
+  color: var(--fg);
+  border-bottom-color: var(--line-strong);
+}
+
+.filter-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.filter-strip::-webkit-scrollbar { display: none; }
+
+.filter-pill {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  padding: 6px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 0;
+}
+
+.filter-pill:hover { border-color: var(--line-strong); }
+
+.filter-pill.active {
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
+  border-color: var(--line-strong);
+}
+
+/* Strength slider */
+.strength-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.strength-label,
+.strength-val {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  min-width: 36px;
+}
+
+.strength-val {
+  text-align: right;
+  color: var(--fg);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1px;
+  background: var(--line-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 18px;
+  background: var(--fg);
+  border: 1px solid var(--bg);
+  cursor: ew-resize;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 18px;
+  border-radius: 0;
+  background: var(--fg);
+  border: 1px solid var(--bg);
+  cursor: ew-resize;
+}
+
+/* Action bar */
+.action-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.action-group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.action-right {
+  justify-content: flex-end;
+}
+
+.shutter-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shutter-btn {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid var(--line-strong);
+  padding: 4px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.08s ease;
+}
+
+.shutter-btn:active { transform: scale(0.94); }
+
+.shutter-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--fg);
+  transition: opacity 0.1s ease;
+}
+
+.shutter-btn:active .shutter-inner { opacity: 0.78; }
+
+.rec-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.rec-btn:hover { border-color: var(--line-strong); }
+
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-rec);
+  transition: border-radius 0.15s ease, transform 0.15s ease;
+}
+
+.rec-btn.active {
+  border-color: var(--accent-rec);
+}
+
+.rec-btn.active .rec-dot {
+  border-radius: 2px;
+  transform: scale(0.92);
+}
+
+/* ==========================================================================
+   MAXIMALIST MODE — REALISTIC CAMERA BODY (Leica M / Braun / Fujifilm)
+   No neon, no purple gradients, no glassmorphism. Pure hardware craft.
+   ========================================================================== */
+
+#app[data-ui="camera"] {
+  --bg: #111110;
+  --fg: #d9d6cf;
+  --muted: #8b867d;
+  --line: #3c3934;
+  --line-strong: #c9c3b8;
+  --btn-active-bg: #d9d6cf;
+  --btn-active-fg: #141413;
+  --accent-rec: #cf2a20;
+
+  /* Matte studio workbench surface */
+  background:
+    radial-gradient(ellipse at 50% 0%, #262522 0%, #121210 58%, #0a0a09 100%);
+}
+
+#app[data-ui="camera"] .chassis {
+  max-width: 820px;
+  padding: 18px 18px 20px;
+  border-radius: 14px;
+  gap: 12px;
+
+  /* Pebbled vulcanite / leatherette body shell with brushed top & bottom caps */
+  background-color: #171716;
+  background-image:
+    radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.045) 1px, transparent 1.1px),
+    radial-gradient(circle at 5px 5px, rgba(0, 0, 0, 0.55) 1.2px, transparent 1.3px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.45) 100%);
+  background-size: 6px 6px, 6px 6px, 100% 100%;
+  border: 1px solid #353330;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.7),
+    0 24px 60px rgba(0, 0, 0, 0.78),
+    0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+/* Machined corner slotted screws */
+#app[data-ui="camera"] .screw {
+  display: block;
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #6d6962, #262522 70%);
+  border: 1px solid #0e0e0d;
+  box-shadow: inset 0 0 1px rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+#app[data-ui="camera"] .screw::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  right: 1px;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.78);
+  transform: translateY(-50%) rotate(-32deg);
+}
+
+.screw-tl { top: 7px; left: 8px; }
+.screw-tr { top: 7px; right: 8px; }
+.screw-bl { bottom: 7px; left: 8px; }
+.screw-br { bottom: 7px; right: 8px; }
+
+/* Brushed dark anodized top plate */
+#app[data-ui="camera"] .top-deck {
+  padding: 10px 12px;
+  border-radius: 8px 8px 4px 4px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #34322e 0%, #242320 48%, #1a1917 100%);
+  border: 1px solid #44403a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+  flex-wrap: wrap;
+}
+
+#app[data-ui="camera"] .red-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #e65146, #b81d14 68%, #6d0f0a 100%);
+  border: 1px solid #2a0705;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+#app[data-ui="camera"] .brand-name {
+  font-family: var(--font-sans);
+  letter-spacing: 0.2em;
+  color: #e2ded6;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.8);
+}
+
+#app[data-ui="camera"] .brand-sub {
+  display: inline;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #9b958b;
+  border-left: 1px solid #4b4740;
+  padding-left: 8px;
+}
+
+/* Monochrome top-deck status LCD */
+#app[data-ui="camera"] .hud-lcd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #98a090 0%, #8e9686 100%);
+  color: #161a14;
+  border: 2px solid #0e0e0d;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.hud-item {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.hud-item small {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.hud-item strong {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hud-fps strong {
+  font-size: 10px;
+}
+
+/* Hide light/dark toggle in realistic hardware mode (always anodized body) */
+#app[data-ui="camera"] #theme-toggle {
+  display: none;
+}
+
+/* Machined physical buttons */
+#app[data-ui="camera"] .btn {
+  border-radius: 3px;
+  background: linear-gradient(180deg, #34322e 0%, #201f1d 100%);
+  border: 1px solid #4d4942;
+  border-bottom-color: #11100e;
+  color: #ece8e0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 0 #0d0d0c,
+    0 3px 5px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.8);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+#app[data-ui="camera"] .btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.65),
+    0 1px 0 #0d0d0c;
+}
+
+#app[data-ui="camera"] .btn.active {
+  background: linear-gradient(180deg, #e5e0d6 0%, #c8c2b6 100%);
+  color: #121110;
+  border-color: #8f8a7f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Deep recessed optical viewfinder housing */
+#app[data-ui="camera"] .vf-bezel {
+  padding: 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #0d0d0c 0%, #1d1c1a 50%, #0b0b0a 100%);
+  border: 1px solid #423f39;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 2px #050505,
+    0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+#app[data-ui="camera"] .vf-stage {
+  width: auto;
+  height: min(52dvh, calc(100dvh - 340px));
+  max-width: 100%;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+#app[data-ui="camera"] .vf-guides .corner {
+  border-color: rgba(235, 224, 196, 0.58);
+}
+
+/* Bottom control deck */
+#app[data-ui="camera"] .control-deck {
+  padding: 12px;
+  border-radius: 4px 4px 8px 8px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #272522 0%, #191816 100%);
+  border: 1px solid #3c3934;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.8);
+}
+
+#app[data-ui="camera"] .filter-pill {
+  border-radius: 2px;
+  background: #171614;
+  border-color: #3a3732;
+  color: #ccc7bc;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+#app[data-ui="camera"] .filter-pill.active {
+  background: linear-gradient(180deg, #e0dad0 0%, #c1bbb0 100%);
+  color: #161513;
+  border-color: #a19b90;
+}
+
+/* Knurled exposure/strength wheel track */
+#app[data-ui="camera"] .strength-row {
+  background: #111110;
+  border: 1px solid #35322d;
+  border-radius: 4px;
+  padding: 7px 10px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+
+#app[data-ui="camera"] input[type="range"] {
+  height: 14px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #3b3833 0px,
+      #3b3833 2px,
+      #1a1917 2px,
+      #1a1917 5px
+    );
+  border: 1px solid #48443e;
+}
+
+#app[data-ui="camera"] input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 22px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d7d2c8 0%, #8e8980 100%);
+  border: 1px solid #141312;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+
+#app[data-ui="camera"] input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 22px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d7d2c8 0%, #8e8980 100%);
+  border: 1px solid #141312;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+
+/* Physical machined Leica/Fujifilm shutter release */
+#app[data-ui="camera"] .shutter-btn {
+  width: 68px;
+  height: 68px;
+  background: conic-gradient(from 0deg, #5b5750, #23221f, #6a665f, #22211e, #5b5750);
+  border: 2px solid #0e0e0d;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.3),
+    0 5px 12px rgba(0, 0, 0, 0.75),
+    0 2px 0 #0a0a09;
+  padding: 6px;
+}
+
+#app[data-ui="camera"] .shutter-inner {
+  background:
+    radial-gradient(circle at 38% 32%, #f0ece3 0%, #c6c1b7 52%, #8e8980 100%);
+  border: 1px solid #2b2926;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+#app[data-ui="camera"] .shutter-btn:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+#app[data-ui="camera"] .rec-btn {
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(180deg, #2d2b27 0%, #171614 100%);
+  border: 2px solid #0d0d0c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 6px rgba(0, 0, 0, 0.65);
+}
+
+/* ==========================================================================
+   GALLERY & LIGHTBOX MODALS
+   ========================================================================== */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--bg);
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  padding: calc(14px + var(--safe-t)) calc(14px + var(--safe-r)) calc(14px + var(--safe-b)) calc(14px + var(--safe-l));
+  gap: 12px;
+}
+
+.modal[hidden] { display: none; }
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.gallery-empty {
+  color: var(--muted);
+  font-size: 12px;
+  grid-column: 1 / -1;
+}
+
+.gallery-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--line);
+  background: #000;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.gallery-tile img,
+.gallery-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tile-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  padding: 2px 5px;
+}
+
+.tile-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-size: 9px;
+  padding: 3px 5px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #f5f5f5;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lightbox { z-index: 50; }
+
+.lightbox-meta {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightbox-media {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.lightbox-media img,
+.lightbox-media video {
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--line);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + var(--safe-b));
+  transform: translate(-50%, 14px);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  padding: 7px 12px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Small screens */
+@media (max-width: 560px) {
+  #app { padding: calc(6px + var(--safe-t)) 6px calc(8px + var(--safe-b)); }
+  #app[data-ui="minimal"] .chassis { padding: 8px; }
+  #app[data-ui="camera"] .chassis { padding: 12px 10px 14px; border-radius: 10px; }
+  #app[data-ui="camera"] .hud-lcd { width: 100%; justify-content: space-between; order: 3; }
+  #app[data-ui="camera"] .vf-stage { width: 100%; height: auto; }
+  .hud-fps { display: none; }
+  .cat-row, .cat-tabs { gap: 2px; }
+  .cat-tab { padding: 5px 5px; font-size: 9.5px; letter-spacing: 0.05em; }
+  .btn { padding: 6px 8px; font-size: 10px; }
+  .shutter-btn { width: 52px; height: 52px; }
+  #app[data-ui="camera"] .shutter-btn { width: 60px; height: 60px; }
+  .action-group { gap: 4px; }
+}

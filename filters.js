@@ -1,0 +1,145 @@
+// Single source of truth for all filters, categories, shader IDs, and still-capture error diffusion.
+// GPU filters run at 60fps in WebGL2; error-diffusion filters run exact JS diffusion on still capture
+// (preview uses a flicker-free ordered dither approximation).
+
+export const CATEGORIES = [
+  { id: 'bw', label: 'B&W' },
+  { id: 'nothing', label: 'Nothing' },
+  { id: 'iphone', label: 'iPhone' },
+  { id: 'pixel', label: 'Pixel' },
+  { id: 'dither', label: 'Dither' },
+];
+
+export const FILTERS = [
+  { id: 'normal', shaderId: 0, name: 'Normal', code: 'STD', cat: 'base' },
+
+  // Monochrome / B&W
+  { id: 'mono', shaderId: 1, name: 'Mono', code: 'MNO', cat: 'bw' },
+  { id: 'noir', shaderId: 2, name: 'Noir', code: 'NOR', cat: 'bw' },
+  { id: 'silvertone', shaderId: 3, name: 'Silvertone', code: 'SLV', cat: 'bw' },
+  { id: 'bw-film', shaderId: 4, name: 'B&W Film', code: 'FLM', cat: 'bw' },
+  { id: 'stark-bw', shaderId: 5, name: 'Stark B&W', code: 'STK', cat: 'bw' },
+
+  // Nothing-inspired
+  { id: 'glyph-matrix', shaderId: 6, name: 'Glyph Matrix', code: 'GLY', cat: 'nothing' },
+  { id: 'nothing-bw', shaderId: 7, name: 'Nothing B&W', code: 'NBW', cat: 'nothing' },
+  { id: 'lenticular', shaderId: 8, name: 'Lenticular', code: 'LNT', cat: 'nothing' },
+
+  // iPhone-inspired (classic + photographic styles + iPhone 7)
+  { id: 'iphone-7', shaderId: 9, name: 'iPhone 7', code: 'IP7', cat: 'iphone' },
+  { id: 'vivid', shaderId: 10, name: 'Vivid', code: 'VVD', cat: 'iphone' },
+  { id: 'vivid-warm', shaderId: 11, name: 'Vivid Warm', code: 'VVW', cat: 'iphone' },
+  { id: 'vivid-cool', shaderId: 12, name: 'Vivid Cool', code: 'VVC', cat: 'iphone' },
+  { id: 'dramatic', shaderId: 13, name: 'Dramatic', code: 'DRM', cat: 'iphone' },
+  { id: 'dramatic-warm', shaderId: 14, name: 'Dramatic Warm', code: 'DRW', cat: 'iphone' },
+  { id: 'dramatic-cool', shaderId: 15, name: 'Dramatic Cool', code: 'DRC', cat: 'iphone' },
+  { id: 'rich-contrast', shaderId: 16, name: 'Rich Contrast', code: 'RCH', cat: 'iphone' },
+  { id: 'vibrant', shaderId: 17, name: 'Vibrant', code: 'VBR', cat: 'iphone' },
+  { id: 'warm', shaderId: 18, name: 'Warm', code: 'WRM', cat: 'iphone' },
+  { id: 'cool', shaderId: 19, name: 'Cool', code: 'COL', cat: 'iphone' },
+  { id: 'cozy', shaderId: 20, name: 'Cozy', code: 'CZY', cat: 'iphone' },
+  { id: 'bright', shaderId: 21, name: 'Bright', code: 'BRT', cat: 'iphone' },
+
+  // Pixel & Retro
+  { id: 'pixelate', shaderId: 22, name: 'Pixelate', code: 'PXL', cat: 'pixel' },
+  { id: 'gameboy', shaderId: 23, name: 'Game Boy', code: 'DMG', cat: 'pixel' },
+  { id: 'crt', shaderId: 24, name: 'CRT', code: 'CRT', cat: 'pixel' },
+
+  // Dither & Print
+  { id: 'bayer-2', shaderId: 25, name: 'Bayer 2×2', code: 'BY2', cat: 'dither' },
+  { id: 'bayer-4', shaderId: 26, name: 'Bayer 4×4', code: 'BY4', cat: 'dither' },
+  { id: 'bayer-8', shaderId: 27, name: 'Bayer 8×8', code: 'BY8', cat: 'dither' },
+  { id: 'halftone', shaderId: 28, name: 'Halftone', code: 'HTN', cat: 'dither' },
+  { id: 'line-screen', shaderId: 29, name: 'Line Screen', code: 'LIN', cat: 'dither' },
+  { id: 'atkinson', shaderId: 30, name: 'Atkinson', code: 'ATK', cat: 'dither', stillDither: 'atkinson' },
+  { id: 'floyd-steinberg', shaderId: 31, name: 'Floyd-Steinberg', code: 'FLD', cat: 'dither', stillDither: 'floyd-steinberg' },
+];
+
+export const FILTER_BY_ID = new Map(FILTERS.map((f) => [f.id, f]));
+
+/**
+ * Exact 1-bit error diffusion for still captures.
+ * Runs at crisp retro dot density, then scales nearest-neighbor into target canvas.
+ */
+export function applyErrorDiffusion(sourceCanvas, algo, strength) {
+  if (strength <= 0.001) return sourceCanvas;
+
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+  // Cap working width so dots stay visible and diffusion finishes in <25ms on phones.
+  const maxDim = 560;
+  const scale = Math.min(1, maxDim / Math.max(w, h));
+  const dw = Math.max(16, Math.round(w * scale));
+  const dh = Math.max(16, Math.round(h * scale));
+
+  const work = document.createElement('canvas');
+  work.width = dw;
+  work.height = dh;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  wctx.drawImage(sourceCanvas, 0, 0, dw, dh);
+
+  const img = wctx.getImageData(0, 0, dw, dh);
+  const data = img.data;
+  const buf = new Float32Array(dw * dh);
+
+  for (let i = 0; i < dw * dh; i++) {
+    const p = i * 4;
+    const l = (0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]) / 255;
+    // Slight contrast punch helps Atkinson & Floyd keep faces crisp.
+    buf[i] = Math.min(1, Math.max(0, (l - 0.5) * 1.12 + 0.5));
+  }
+
+  for (let y = 0; y < dh; y++) {
+    for (let x = 0; x < dw; x++) {
+      const idx = y * dw + x;
+      const oldVal = buf[idx];
+      const newVal = oldVal >= 0.5 ? 1 : 0;
+      const err = oldVal - newVal;
+      buf[idx] = newVal;
+
+      if (algo === 'atkinson') {
+        // Bill Atkinson drops 2/8 of error for punchy, open highlights.
+        const e = err / 8;
+        if (x + 1 < dw) buf[idx + 1] += e;
+        if (x + 2 < dw) buf[idx + 2] += e;
+        if (y + 1 < dh) {
+          if (x > 0) buf[idx + dw - 1] += e;
+          buf[idx + dw] += e;
+          if (x + 1 < dw) buf[idx + dw + 1] += e;
+        }
+        if (y + 2 < dh) buf[idx + dw * 2] += e;
+      } else {
+        // Floyd-Steinberg
+        if (x + 1 < dw) buf[idx + 1] += err * (7 / 16);
+        if (y + 1 < dh) {
+          if (x > 0) buf[idx + dw - 1] += err * (3 / 16);
+          buf[idx + dw] += err * (5 / 16);
+          if (x + 1 < dw) buf[idx + dw + 1] += err * (1 / 16);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < dw * dh; i++) {
+    const p = i * 4;
+    const isWhite = buf[i] >= 0.5;
+    // Off-white paper & deep ink reads richer than sterile #fff/#000.
+    data[p] = isWhite ? 245 : 14;
+    data[p + 1] = isWhite ? 244 : 14;
+    data[p + 2] = isWhite ? 240 : 16;
+    data[p + 3] = 255;
+  }
+  wctx.putImageData(img, 0, 0);
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const octx = out.getContext('2d');
+  octx.drawImage(sourceCanvas, 0, 0);
+  octx.save();
+  octx.globalAlpha = strength;
+  octx.imageSmoothingEnabled = false;
+  octx.drawImage(work, 0, 0, w, h);
+  octx.restore();
+  return out;
+}

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Fast WebGL2 PWA camera with B&W, Nothing, iPhone, Pixel, and Dither filters." />
+  <title>pwa-cam</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" data-ui="minimal" data-theme="dark" data-ratio="4:3" data-recording="false">
+    <main class="chassis" aria-label="Camera interface">
+      <!-- Corner screws visible in realistic camera body mode -->
+      <span class="screw screw-tl" aria-hidden="true"></span>
+      <span class="screw screw-tr" aria-hidden="true"></span>
+
+      <!-- Top Deck / Header -->
+      <header class="top-deck">
+        <div class="brand">
+          <span class="red-dot" aria-hidden="true"></span>
+          <span class="brand-name">PWA-CAM</span>
+          <span class="brand-sub">35MM · GL2</span>
+        </div>
+
+        <div class="hud-lcd" aria-label="Camera status readout">
+          <span class="hud-item"><small>FLT</small><strong id="hud-filter">STD</strong></span>
+          <span class="hud-item"><small>STR</small><strong id="hud-strength">100%</strong></span>
+          <span class="hud-item"><small>ASP</small><strong id="hud-ratio">4:3</strong></span>
+          <span class="hud-item"><small>IMG</small><strong id="hud-mir">MIR</strong></span>
+          <span class="hud-item hud-fps"><strong id="hud-fps">-- FPS</strong></span>
+        </div>
+
+        <div class="top-actions">
+          <button id="theme-toggle" type="button" class="btn btn-sm" title="Toggle light/dark">LIGHT</button>
+          <button id="ui-toggle" type="button" class="btn btn-sm" title="Toggle minimal / camera body">BODY</button>
+        </div>
+      </header>
+
+      <!-- Viewfinder Stage -->
+      <section class="vf-bezel" aria-label="Viewfinder">
+        <div class="vf-stage">
+          <canvas id="viewfinder"></canvas>
+          <video id="source-video" playsinline muted autoplay></video>
+          <div id="flash" class="flash" aria-hidden="true"></div>
+
+          <!-- Optical frame guides -->
+          <div class="vf-guides" aria-hidden="true">
+            <span class="corner tl"></span>
+            <span class="corner tr"></span>
+            <span class="corner bl"></span>
+            <span class="corner br"></span>
+            <span class="crosshair"></span>
+          </div>
+
+          <!-- Tally light / recording timer -->
+          <div id="rec-time" class="rec-indicator" hidden>00:00</div>
+
+          <!-- Fallback if camera unavailable or blocked -->
+          <div id="empty-state" class="empty-state" hidden>
+            <p id="empty-msg">Starting camera…</p>
+            <div class="empty-actions">
+              <button id="retry-cam-btn" type="button" class="btn">RETRY CAMERA</button>
+              <button id="open-photo-btn" type="button" class="btn">OPEN PHOTO</button>
+            </div>
+          </div>
+          <input id="file-input" type="file" accept="image/*" hidden />
+        </div>
+      </section>
+
+      <!-- Control Deck -->
+      <section class="control-deck" aria-label="Camera controls">
+        <!-- Category tabs + Normal reset -->
+        <div class="cat-row">
+          <button id="normal-btn" type="button" class="cat-tab">Normal</button>
+          <div id="cat-tabs" class="cat-tabs" role="tablist" aria-label="Filter categories"></div>
+        </div>
+
+        <!-- Horizontal filter strip -->
+        <div id="filter-strip" class="filter-strip" role="group" aria-label="Filters"></div>
+
+        <!-- Single strength dial / slider -->
+        <div class="strength-row">
+          <label for="strength-slider" class="strength-label">STRENGTH</label>
+          <input id="strength-slider" type="range" min="0" max="100" value="100" />
+          <output id="strength-val" for="strength-slider" class="strength-val">100%</output>
+        </div>
+
+        <!-- Main action row -->
+        <div class="action-bar">
+          <div class="action-group">
+            <button id="gallery-btn" type="button" class="btn btn-icon" aria-label="Open gallery">
+              <span>LOG</span>
+              <sup id="gallery-count" class="badge"></sup>
+            </button>
+            <button id="ratio-btn" type="button" class="btn" aria-label="Cycle aspect ratio">4:3</button>
+          </div>
+
+          <div class="shutter-cluster">
+            <button id="shutter-btn" type="button" class="shutter-btn" aria-label="Take photo">
+              <span class="shutter-inner"></span>
+            </button>
+            <button id="rec-btn" type="button" class="rec-btn" aria-label="Record video" title="Record video (R)">
+              <span id="rec-dot" class="rec-dot"></span>
+            </button>
+          </div>
+
+          <div class="action-group action-right">
+            <button id="mirror-btn" type="button" class="btn" aria-pressed="true" aria-label="Toggle mirror">MIR</button>
+            <button id="cam-btn" type="button" class="btn" aria-label="Switch front or rear camera">FRONT</button>
+          </div>
+        </div>
+      </section>
+
+      <span class="screw screw-bl" aria-hidden="true"></span>
+      <span class="screw screw-br" aria-hidden="true"></span>
+    </main>
+
+    <!-- Gallery Modal -->
+    <div id="gallery-modal" class="modal" role="dialog" aria-modal="true" aria-label="Saved captures" hidden>
+      <div class="modal-head">
+        <h2>GALLERY</h2>
+        <div class="modal-actions">
+          <button id="gallery-clear" type="button" class="btn btn-sm">CLEAR</button>
+          <button id="gallery-close" type="button" class="btn btn-sm">CLOSE</button>
+        </div>
+      </div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </div>
+
+    <!-- Lightbox -->
+    <div id="lightbox" class="modal lightbox" role="dialog" aria-modal="true" aria-label="Preview capture" hidden>
+      <div class="modal-head">
+        <span id="lightbox-meta" class="lightbox-meta"></span>
+        <div class="modal-actions">
+          <button id="lightbox-download" type="button" class="btn btn-sm">SAVE</button>
+          <button id="lightbox-delete" type="button" class="btn btn-sm">DEL</button>
+          <button id="lightbox-close" type="button" class="btn btn-sm">CLOSE</button>
+        </div>
+      </div>
+      <div id="lightbox-media" class="lightbox-media"></div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
