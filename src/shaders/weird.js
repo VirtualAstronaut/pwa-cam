@@ -122,4 +122,33 @@ export const WEIRD_GLSL = `
     c = mix(c, lineCol, edge * 0.95);
     return clamp(c, 0.0, 1.0);
   }
+
+  // 68: Pixel Drift (bright highlights smear sideways into sleek painterly streaks)
+  if (uFilter == 68) {
+    vec3 acc = base;
+    float total = 1.0;
+    for (int i = 1; i <= 10; i++) {
+      float fi = float(i);
+      vec3 s = sampleSrc(clamp(uv - vec2(fi * 0.0085, 0.0), 0.002, 0.998));
+      float sl = luma(s);
+      float w = smoothstep(0.52, 0.92, sl) * (1.0 - fi / 12.0);
+      acc += s * w;
+      total += w;
+    }
+    return clamp(sCurve(acc / total, 0.26), 0.0, 1.0);
+  }
+
+  // 69: Databent 8x8 (corrupted JPEG-like block quantization with swapped chroma squares)
+  if (uFilter == 69) {
+    float g = luma(base);
+    float bs = max(8.0, floor(minDim / 44.0));
+    vec2 cell = floor(px / bs);
+    vec2 cuv = (cell + 0.5) * bs / uRes;
+    float r = hash(cell);
+    vec2 shift = r > 0.80 ? vec2((hash(cell + 1.9) - 0.5) * 0.12, 0.0) : vec2(0.0);
+    vec3 col = sampleSrc(clamp(cuv + shift, 0.002, 0.998));
+    if (r > 0.58) col = floor(col * 3.99) / 3.0;
+    if (r > 0.88) col = col.brg;
+    return clamp(mix(vec3(g), col, 0.78), 0.0, 1.0);
+  }
 `;

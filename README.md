@@ -7,16 +7,16 @@ Live: https://virtualastronaut.github.io/pwa-cam/
 ## Features
 
 - **WebGL2 GPU pipeline** for live 60fps filters, plus exact **JS error diffusion** on shutter capture for Atkinson and Floyd-Steinberg (no shimmering noise in the viewfinder).
-- **66 filters across 12 categories** (plus `Normal`) on a two-tier stacked linear selector with momentum scrolling and a single **Strength** slider in `···`:
+- **72 filters across 12 categories** (plus `Normal`) on a two-tier stacked linear selector with momentum scrolling and a single **Strength** slider in `···`:
   - **B&W:** Mono, Noir, Silvertone, B&W Film, Stark B&W, Charcoal
   - **Nothing:** Glyph Matrix (dot-matrix portrait look), Nothing B&W, Lenticular
   - **iPhone:** iPhone 7 (2016 look), Vivid, Vivid Warm, Vivid Cool, Dramatic, Dramatic Warm, Dramatic Cool, Rich Contrast, Vibrant, Warm, Cool, Cozy, Bright
   - **Film:** Portra 400, Disposable, Gold 200
   - **Digicam:** VHS, CCD 2004, 2016 Fade
   - **Retro:** Mosaic, Game Boy, CRT, Sepia 1910, Nokia 3310, Thermal Receipt, Teletext
-  - **Optical:** Pro-Mist, Aerochrome, Riso, Cross Process, Duotone, Anamorphic, Woodcut, Stained Glass
-  - **Dither:** Bayer 2×2, Bayer 4×4, Bayer 8×8, Halftone, Line Screen, Atkinson\*, Floyd-Steinberg\*
-  - **Weird:** Glitch, Kaleidoscope, Liquid Glass, Fisheye, Posterize Pop, Slit Smear, Blueprint
+  - **Optical:** Pro-Mist, Aerochrome, Riso, Cross Process, Duotone, Anamorphic, Woodcut, Stained Glass, Flooded Mirror, Moiré
+  - **Dither:** Bayer 2×2, Bayer 4×4, Bayer 8×8, Halftone, Line Screen, Cross-Stitch, Topographic Ink, Atkinson\*, Floyd-Steinberg\*
+  - **Weird:** Glitch, Kaleidoscope, Liquid Glass, Fisheye, Posterize Pop, Slit Smear, Blueprint, Pixel Drift, Databent 8×8
   - **Darkroom:** Cyanotype, Daguerreotype
   - **Sensor:** Night Vision, Thermal, X-Ray
   - **Cinema:** Wong Kar-wai, Matrix, Wes Pastel

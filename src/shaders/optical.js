@@ -150,4 +150,34 @@ export const OPTICAL_GLSL = `
     float bevel = 0.88 + 0.22 * (1.0 - clamp(sqrt(d1), 0.0, 1.0));
     return mix(vec3(0.05, 0.05, 0.06), clamp(cellCol * bevel, 0.0, 1.0), lead);
   }
+
+  // 66: Flooded Mirror (wet-marble reflection with fading water ripples)
+  if (uFilter == 66) {
+    float horizon = 0.52;
+    if (uv.y >= horizon) return base;
+    float dist = horizon - uv.y;
+    float ripple = sin(dist * 160.0 + uTime * 1.6) * 0.012 * smoothstep(0.0, 0.35, dist)
+                 + sin(uv.x * 24.0 + dist * 65.0 - uTime * 1.1) * 0.006 * dist;
+    vec2 ruv = clamp(vec2(uv.x + ripple, horizon + dist * 0.95), 0.002, 0.998);
+    vec3 refl = sampleSrc(ruv);
+    float glint = 0.90 + 0.14 * sin(dist * 160.0 + uTime * 1.6);
+    vec3 water = mix(refl * vec3(0.76, 0.82, 0.88), vec3(0.06, 0.09, 0.13), smoothstep(0.0, 0.55, dist) * 0.45);
+    float seam = exp(-pow((uv.y - horizon) * 140.0, 2.0)) * 0.25;
+    return clamp(water * glint + vec3(seam), 0.0, 1.0);
+  }
+
+  // 67: Moiré (dual rotated op-art interference gratings modulated by brightness)
+  if (uFilter == 67) {
+    float g = luma(base);
+    vec2 p = px - uRes * 0.5;
+    float a1 = 0.06;
+    float a2 = -0.10;
+    float freq = 0.42;
+    float g1 = sin((p.x * cos(a1) - p.y * sin(a1)) * freq + g * 5.8);
+    float g2 = sin((p.x * cos(a2) - p.y * sin(a2)) * (freq * 1.05));
+    float moire = smoothstep(-0.25, 0.25, g1 * g2);
+    vec3 inkM = mix(vec3(0.06, 0.07, 0.10), base * 0.35, 0.3);
+    vec3 paperM = vec3(0.95, 0.945, 0.92);
+    return mix(inkM, paperM, moire);
+  }
 `;

@@ -63,6 +63,8 @@ export const FILTERS = [
   { id: 'bayer-8', shaderId: 27, name: 'Bayer 8×8', code: 'BY8', cat: 'dither' },
   { id: 'halftone', shaderId: 28, name: 'Halftone', code: 'HTN', cat: 'dither' },
   { id: 'line-screen', shaderId: 29, name: 'Line Screen', code: 'LIN', cat: 'dither' },
+  { id: 'cross-stitch', shaderId: 70, name: 'Cross-Stitch', code: 'XST', cat: 'dither' },
+  { id: 'topographic-ink', shaderId: 71, name: 'Topographic Ink', code: 'TPO', cat: 'dither' },
   { id: 'atkinson', shaderId: 30, name: 'Atkinson', code: 'ATK', cat: 'dither', stillDither: 'atkinson' },
   { id: 'floyd-steinberg', shaderId: 31, name: 'Floyd-Steinberg', code: 'FLD', cat: 'dither', stillDither: 'floyd-steinberg' },
   // Film stocks
@@ -84,6 +86,8 @@ export const FILTERS = [
   { id: 'anamorphic', shaderId: 52, name: 'Anamorphic', code: 'ANM', cat: 'optical' },
   { id: 'woodcut', shaderId: 53, name: 'Woodcut', code: 'WDC', cat: 'optical' },
   { id: 'stained-glass', shaderId: 65, name: 'Stained Glass', code: 'STG', cat: 'optical' },
+  { id: 'flooded-mirror', shaderId: 66, name: 'Flooded Mirror', code: 'FMR', cat: 'optical' },
+  { id: 'moire', shaderId: 67, name: 'Moiré', code: 'MOR', cat: 'optical' },
 
   // Weird / Experimental
   { id: 'glitch', shaderId: 43, name: 'Glitch', code: 'GLC', cat: 'weird' },
@@ -93,6 +97,8 @@ export const FILTERS = [
   { id: 'posterize-pop', shaderId: 47, name: 'Posterize Pop', code: 'POP', cat: 'weird' },
   { id: 'slit-smear', shaderId: 48, name: 'Slit Smear', code: 'SLM', cat: 'weird' },
   { id: 'blueprint', shaderId: 55, name: 'Blueprint', code: 'BLP', cat: 'weird' },
+  { id: 'pixel-drift', shaderId: 68, name: 'Pixel Drift', code: 'PDR', cat: 'weird' },
+  { id: 'databent-8x8', shaderId: 69, name: 'Databent 8×8', code: 'DB8', cat: 'weird' },
 
   // Darkroom
   { id: 'cyanotype', shaderId: 57, name: 'Cyanotype', code: 'CYN', cat: 'darkroom' },
