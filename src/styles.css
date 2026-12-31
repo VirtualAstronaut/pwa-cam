@@ -779,6 +779,13 @@ button, input {
   gap: 6px;
 }
 
+.set-hint {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
 #app[data-ui="camera"] .set-group {
   background: #171614;
   border-color: #3a3732;
