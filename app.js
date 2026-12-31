@@ -296,11 +296,22 @@ vec3 applyFilter(vec3 base, vec2 uv, vec2 px) {
     return clamp(c, 0.0, 1.0);
   }
 
-  // 22: Pixelate
+  // 22: Mosaic (chunky glass/ceramic tiles with grout lines & subtle bevel)
   if (uFilter == 22) {
-    float bs = max(2.0, floor(mix(2.0, minDim / 42.0, max(uStrength, 0.15))));
-    vec2 puv = (floor(px / bs) + 0.5) * bs / uRes;
-    return sampleSrc(puv);
+    float bs = max(6.0, floor(mix(4.0, minDim / 26.0, max(uStrength, 0.2))));
+    vec2 cell = floor(px / bs);
+    vec2 puv = (cell + 0.5) * bs / uRes;
+    vec3 tile = sampleSrc(puv);
+    // Tiny per-tile tonal variation so adjacent tiles pop like hand-set mosaic.
+    float jitter = (hash(cell) - 0.5) * 0.08;
+    tile = clamp(adjustSat(sCurve(tile, 0.28), 1.12) + jitter, 0.0, 1.0);
+    vec2 f = fract(px / bs);
+    float grout = smoothstep(0.06, 0.11, f.x) * smoothstep(0.06, 0.11, f.y)
+                * smoothstep(0.94, 0.89, f.x) * smoothstep(0.94, 0.89, f.y);
+    float bevel = 1.0 + (f.x < 0.22 || f.y > 0.78 ? 0.10 : 0.0)
+                      - (f.x > 0.78 || f.y < 0.22 ? 0.12 : 0.0);
+    vec3 mortar = vec3(0.09, 0.09, 0.10);
+    return mix(mortar, clamp(tile * bevel, 0.0, 1.0), grout);
   }
 
   // 23: Game Boy (DMG-01 4-shade LCD)
@@ -677,6 +688,49 @@ vec3 applyFilter(vec3 base, vec2 uv, vec2 px) {
     // Subtle dark seam mark right on the scan slit.
     float seam = exp(-pow((uv.x - slit) * 140.0, 2.0)) * 0.14;
     return clamp(c * (1.0 - seam) + grain * 0.024, 0.0, 1.0);
+  }
+
+  // 49: Sepia 1910 (archival albumen silver-gelatin print)
+  if (uFilter == 49) {
+    float g = dot(base, vec3(0.32, 0.54, 0.14));
+    g = sCurve(vec3(g), 0.46).r;
+    g = mix(0.055, 0.94, g);
+    vec3 dark = vec3(0.16, 0.10, 0.06);
+    vec3 light = vec3(0.95, 0.88, 0.74);
+    vec3 c = mix(dark, light, g);
+    c += grain * 0.052;
+    return clamp(c * mix(0.62, 1.0, vig), 0.0, 1.0);
+  }
+
+  // 50: Nokia 3310 (iconic low-res yellow-green 1-bit pixel LCD)
+  if (uFilter == 50) {
+    float bs = max(4.0, floor(minDim / 64.0));
+    vec2 cell = floor(px / bs);
+    vec2 puv = (cell + 0.5) * bs / uRes;
+    float g = smoothstep(0.12, 0.86, luma(sampleSrc(puv)));
+    float d = (bayer2(cell) - 0.5) * 0.28;
+    float on = step(g + d, 0.50);
+    vec2 f = fract(px / bs);
+    float gap = step(0.13, f.x) * step(0.13, f.y);
+    vec3 bg = vec3(0.60, 0.70, 0.06);
+    vec3 inkPx = vec3(0.12, 0.18, 0.04);
+    return mix(bg * 0.94, mix(bg, inkPx, on), gap);
+  }
+
+  // 51: Thermal Receipt (faded grocery-printer paper with roller bands & ink grain)
+  if (uFilter == 51) {
+    float bs = max(1.0, floor(minDim / 240.0));
+    vec2 pcell = floor(px / bs);
+    vec2 puv = (pcell + 0.5) * bs / uRes;
+    float g = smoothstep(0.08, 0.90, luma(sampleSrc(puv)));
+    float t = bayer4(pcell);
+    float rollBand = 0.93 + 0.07 * sin(uv.y * 190.0 + hash(vec2(floor(uv.y * 90.0), 1.7)));
+    float streak = 1.0 - step(0.96, hash(vec2(floor(uv.x * 80.0), 3.1))) * 0.22;
+    float paperNoise = (hash(pcell * 1.37) - 0.5) * 0.05;
+    vec3 paperCol = vec3(0.945, 0.938, 0.915) * rollBand + paperNoise;
+    vec3 inkCol = vec3(0.19, 0.20, 0.22) * (1.0 + paperNoise);
+    float printed = step(g, t) * streak;
+    return clamp(mix(paperCol, inkCol, printed * 0.90), 0.0, 1.0);
   }
 
   return base;

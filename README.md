@@ -7,13 +7,13 @@ Live: https://virtualastronaut.github.io/pwa-cam/
 ## Features
 
 - **WebGL2 GPU pipeline** for live 60fps filters, plus exact **JS error diffusion** on shutter capture for Atkinson and Floyd-Steinberg (no shimmering noise in the viewfinder).
-- **49 filters across 9 categories** (plus `Normal`) on a two-tier stacked linear selector with momentum scrolling and a single **Strength** slider in `···`:
+- **52 filters across 9 categories** (plus `Normal`) on a two-tier stacked linear selector with momentum scrolling and a single **Strength** slider in `···`:
   - **B&W:** Mono, Noir, Silvertone, B&W Film, Stark B&W
   - **Nothing:** Glyph Matrix (dot-matrix portrait look), Nothing B&W, Lenticular
   - **iPhone:** iPhone 7 (2016 look), Vivid, Vivid Warm, Vivid Cool, Dramatic, Dramatic Warm, Dramatic Cool, Rich Contrast, Vibrant, Warm, Cool, Cozy, Bright
   - **Film:** Portra 400, Disposable, Gold 200
   - **Digicam:** VHS, CCD 2004, 2016 Fade
-  - **Retro:** Mosaic, Game Boy, CRT
+  - **Retro:** Mosaic, Game Boy, CRT, Sepia 1910, Nokia 3310, Thermal Receipt
   - **Optical:** Pro-Mist, Aerochrome, Riso, Cross Process, Duotone
   - **Dither:** Bayer 2×2, Bayer 4×4, Bayer 8×8, Halftone, Line Screen, Atkinson\*, Floyd-Steinberg\*
   - **Weird:** Glitch, Kaleidoscope, Liquid Glass, Fisheye, Posterize Pop, Slit Smear

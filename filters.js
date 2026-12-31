@@ -48,6 +48,9 @@ export const FILTERS = [
   { id: 'mosaic', shaderId: 22, name: 'Mosaic', code: 'MOS', cat: 'retro' },
   { id: 'gameboy', shaderId: 23, name: 'Game Boy', code: 'DMG', cat: 'retro' },
   { id: 'crt', shaderId: 24, name: 'CRT', code: 'CRT', cat: 'retro' },
+  { id: 'sepia-1910', shaderId: 49, name: 'Sepia 1910', code: 'SEP', cat: 'retro' },
+  { id: 'nokia-3310', shaderId: 50, name: 'Nokia 3310', code: 'N33', cat: 'retro' },
+  { id: 'thermal-receipt', shaderId: 51, name: 'Thermal Receipt', code: 'RCP', cat: 'retro' },
 
   // Dither & Print
   { id: 'bayer-2', shaderId: 25, name: 'Bayer 2×2', code: 'BY2', cat: 'dither' },
