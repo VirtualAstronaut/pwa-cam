@@ -262,11 +262,20 @@
     <!-- Gallery Modal -->
     <div id="gallery-modal" class="modal" role="dialog" aria-modal="true" aria-label="Captured photos" hidden>
       <div class="modal-head">
-        <h2>CAPTURED</h2>
+        <h2>CAPTURED <span id="storage-pct" class="storage-pct"></span></h2>
         <div class="modal-actions">
+          <button id="gallery-select" type="button" class="btn btn-sm">SELECT</button>
           <button id="gallery-export" type="button" class="btn btn-sm">ZIP ALL</button>
           <button id="gallery-clear" type="button" class="btn btn-sm">CLEAR</button>
           <button id="gallery-close" type="button" class="btn btn-sm">CLOSE</button>
+        </div>
+      </div>
+      <div id="gallery-select-bar" class="gallery-select-bar" hidden>
+        <span id="gallery-select-count" class="menu-label">0 SELECTED</span>
+        <div class="modal-actions">
+          <button id="sel-share" type="button" class="btn btn-sm" hidden>SHARE</button>
+          <button id="sel-zip" type="button" class="btn btn-sm">ZIP</button>
+          <button id="sel-del" type="button" class="btn btn-sm">DEL</button>
         </div>
       </div>
       <div id="gallery-grid" class="gallery-grid"></div>
@@ -277,6 +286,7 @@
       <div class="modal-head">
         <span id="lightbox-meta" class="lightbox-meta"></span>
         <div class="modal-actions">
+          <button id="lightbox-edit" type="button" class="btn btn-sm" hidden>RE-EDIT</button>
           <button id="lightbox-share" type="button" class="btn btn-sm" hidden>SHARE</button>
           <button id="lightbox-download" type="button" class="btn btn-sm">SAVE</button>
           <button id="lightbox-delete" type="button" class="btn btn-sm">DEL</button>

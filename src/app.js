@@ -128,12 +128,20 @@ const els = {
   // Gallery modal
   galleryModal: $('gallery-modal'),
   galleryGrid: $('gallery-grid'),
+  storagePct: $('storage-pct'),
+  gallerySelect: $('gallery-select'),
+  gallerySelectBar: $('gallery-select-bar'),
+  gallerySelectCount: $('gallery-select-count'),
+  selShare: $('sel-share'),
+  selZip: $('sel-zip'),
+  selDel: $('sel-del'),
   galleryExport: $('gallery-export'),
   galleryClose: $('gallery-close'),
   galleryClear: $('gallery-clear'),
   lightbox: $('lightbox'),
   lightboxMedia: $('lightbox-media'),
   lightboxMeta: $('lightbox-meta'),
+  lightboxEdit: $('lightbox-edit'),
   lightboxShare: $('lightbox-share'),
   lightboxDownload: $('lightbox-download'),
   lightboxDelete: $('lightbox-delete'),
@@ -611,10 +619,56 @@ function toggleRecording() {
 // ---------- Gallery ----------
 
 let activeItem = null;
+let galleryItems = [];
+let selectMode = false;
+const selectedIds = new Set();
 
 function revokeGalleryUrls() {
   for (const u of state.galleryUrls) URL.revokeObjectURL(u);
   state.galleryUrls = [];
+}
+
+async function refreshStoragePct() {
+  if (!navigator.storage?.estimate) {
+    els.storagePct.textContent = '';
+    return;
+  }
+  try {
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+    if (quota > 0) {
+      const pct = Math.min(100, Math.round((usage / quota) * 100));
+      els.storagePct.textContent = `${pct}%`;
+    } else {
+      els.storagePct.textContent = '';
+    }
+  } catch {
+    els.storagePct.textContent = '';
+  }
+}
+
+function canShareFiles(items) {
+  if (!navigator.share || !navigator.canShare || !items.length) return false;
+  try {
+    const files = items.map((it) => new File([it.blob], it.name, { type: it.mime }));
+    return navigator.canShare({ files });
+  } catch {
+    return false;
+  }
+}
+
+function getSelectedItems() {
+  return galleryItems.filter((it) => selectedIds.has(it.id));
+}
+
+function syncSelectBar() {
+  els.gallerySelect.textContent = selectMode ? 'DONE' : 'SELECT';
+  els.gallerySelect.classList.toggle('active', selectMode);
+  els.gallerySelectBar.hidden = !selectMode;
+  const sel = getSelectedItems();
+  els.gallerySelectCount.textContent = `${sel.length} SELECTED`;
+  els.selShare.hidden = !canShareFiles(sel);
+  els.selZip.disabled = sel.length === 0;
+  els.selDel.disabled = sel.length === 0;
 }
 
 async function refreshGalleryCount() {
@@ -629,20 +683,22 @@ async function refreshGalleryCount() {
 async function openGallery() {
   revokeGalleryUrls();
   els.galleryGrid.innerHTML = '';
-  let items = [];
+  selectedIds.clear();
   try {
-    items = await dbList();
+    galleryItems = await dbList();
   } catch {
-    items = [];
+    galleryItems = [];
   }
+  refreshStoragePct();
+  syncSelectBar();
 
-  if (!items.length) {
+  if (!galleryItems.length) {
     const empty = document.createElement('p');
     empty.className = 'gallery-empty';
     empty.textContent = 'No captures yet.';
     els.galleryGrid.appendChild(empty);
   } else {
-    for (const item of items) {
+    for (const item of galleryItems) {
       const url = URL.createObjectURL(item.blob);
       state.galleryUrls.push(url);
 
@@ -674,7 +730,16 @@ async function openGallery() {
       cap.textContent = item.filter;
       tile.appendChild(cap);
 
-      tile.addEventListener('click', () => openLightbox(item, url));
+      tile.addEventListener('click', () => {
+        if (selectMode) {
+          if (selectedIds.has(item.id)) selectedIds.delete(item.id);
+          else selectedIds.add(item.id);
+          tile.classList.toggle('selected', selectedIds.has(item.id));
+          syncSelectBar();
+        } else {
+          openLightbox(item, url);
+        }
+      });
       els.galleryGrid.appendChild(tile);
     }
   }
@@ -683,13 +748,7 @@ async function openGallery() {
 }
 
 function canShareFile(item) {
-  if (!navigator.share || !navigator.canShare || !item) return false;
-  try {
-    const file = new File([item.blob], item.name, { type: item.mime });
-    return navigator.canShare({ files: [file] });
-  } catch {
-    return false;
-  }
+  return canShareFiles(item ? [item] : []);
 }
 
 function openLightbox(item, url) {
@@ -709,6 +768,7 @@ function openLightbox(item, url) {
     els.lightboxMedia.appendChild(img);
   }
   els.lightboxMeta.textContent = `${item.filter} · ${item.ratio} · ${new Date(item.createdAt).toLocaleString()}`;
+  els.lightboxEdit.hidden = item.type !== 'image';
   els.lightboxShare.hidden = !canShareFile(item);
   els.lightbox.hidden = false;
 }
@@ -1073,16 +1133,68 @@ function wireEvents() {
     els.fileInput.value = '';
   });
 
+  els.gallerySelect.addEventListener('click', () => {
+    selectMode = !selectMode;
+    selectedIds.clear();
+    for (const tile of els.galleryGrid.querySelectorAll('.gallery-tile')) {
+      tile.classList.remove('selected');
+    }
+    syncSelectBar();
+  });
+
+  els.selShare.addEventListener('click', async () => {
+    const sel = getSelectedItems();
+    if (!sel.length) return;
+    try {
+      const files = sel.map((it) => new File([it.blob], it.name, { type: it.mime }));
+      await navigator.share({ files, title: `pwa-cam (${sel.length})` });
+    } catch (err) {
+      if (err && err.name !== 'AbortError') toast('Share unavailable');
+    }
+  });
+
+  els.selZip.addEventListener('click', async () => {
+    const sel = getSelectedItems();
+    if (!sel.length) return;
+    await exportZip(sel, false);
+  });
+
+  els.selDel.addEventListener('click', async () => {
+    const sel = getSelectedItems();
+    if (!sel.length) return;
+    if (!confirm(`Delete ${sel.length} selected capture${sel.length > 1 ? 's' : ''}?`)) return;
+    for (const it of sel) await dbDelete(it.id);
+    selectMode = false;
+    selectedIds.clear();
+    await refreshGalleryCount();
+    openGallery();
+  });
+
   els.galleryExport.addEventListener('click', async () => {
     try {
       const items = await dbList();
+      if (!items.length) {
+        toast('Nothing to save');
+        return;
+      }
       await exportZip(items, true);
+      if (confirm('ZIP downloaded. Clear all saved captures?')) {
+        await dbClear();
+        state.batchItems = [];
+        selectMode = false;
+        selectedIds.clear();
+        syncUIState();
+        await refreshGalleryCount();
+        openGallery();
+      }
     } catch {
       toast('Could not export ZIP');
     }
   });
 
   els.galleryClose.addEventListener('click', () => {
+    selectMode = false;
+    selectedIds.clear();
     els.galleryModal.hidden = true;
     revokeGalleryUrls();
     ensureCameraLive();
@@ -1092,12 +1204,40 @@ function wireEvents() {
     if (!confirm('Delete all saved captures?')) return;
     await dbClear();
     state.batchItems = [];
+    selectMode = false;
+    selectedIds.clear();
     syncUIState();
     await refreshGalleryCount();
     openGallery();
   });
 
   els.lightboxClose.addEventListener('click', closeLightbox);
+  els.lightboxEdit.addEventListener('click', () => {
+    if (!activeItem || activeItem.type !== 'image') return;
+    const url = URL.createObjectURL(activeItem.blob);
+    const img = new Image();
+    img.onload = () => {
+      stopStream();
+      state.staticImage = img;
+      state.mirror = false;
+      state.exposure = 0;
+      state.pinchZoom = 1.0;
+      els.emptyState.hidden = true;
+      closeLightbox();
+      selectMode = false;
+      selectedIds.clear();
+      els.galleryModal.hidden = true;
+      revokeGalleryUrls();
+      syncUIState();
+      URL.revokeObjectURL(url);
+      toast('Loaded into viewfinder');
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast('Could not load photo');
+    };
+    img.src = url;
+  });
   els.lightboxShare.addEventListener('click', async () => {
     if (!activeItem) return;
     try {
