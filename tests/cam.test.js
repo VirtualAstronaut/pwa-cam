@@ -6,9 +6,10 @@ import { CATEGORIES, FILTERS, FILTER_BY_ID, applyErrorDiffusion } from '../src/f
 import { VERT_SRC, FRAG_SRC, computeCrop } from '../src/shaders.js';
 import { dbAdd, dbList, dbDelete, dbClear, crc32Bytes, buildZipBlob } from '../src/gallery.js';
 import { createRailSelector } from '../src/rails.js';
+import { playShutter, playTimerTick } from '../src/sound.js';
 
-test('gallery and rail module exports exist', () => {
-  for (const fn of [dbAdd, dbList, dbDelete, dbClear, crc32Bytes, buildZipBlob, createRailSelector]) {
+test('gallery, rail, and sound module exports exist', () => {
+  for (const fn of [dbAdd, dbList, dbDelete, dbClear, crc32Bytes, buildZipBlob, createRailSelector, playShutter, playTimerTick]) {
     assert.equal(typeof fn, 'function');
   }
 });

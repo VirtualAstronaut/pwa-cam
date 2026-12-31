@@ -1,4 +1,4 @@
-const CACHE = 'pwa-cam-v16';
+const CACHE = 'pwa-cam-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './src/filters.js',
   './src/gallery.js',
   './src/rails.js',
+  './src/sound.js',
   './src/shaders.js',
   './src/shaders/bw.js',
   './src/shaders/nothing.js',

@@ -1,4 +1,4 @@
-// Two-tier stacked linear selector with shared center marker and inertial drag snapping.
+// Two-tier stacked linear selector with shared center marker, inertial drag snapping, and dynamic Fav category.
 
 export function createRailSelector({
   catRail,
@@ -12,11 +12,21 @@ export function createRailSelector({
   onSync,
   onToast,
 }) {
-  const catItems = [{ id: 'normal', label: 'Normal' }, ...categories];
+  function getCatItems() {
+    const base = [{ id: 'normal', label: 'Normal' }];
+    if (state.favorites && state.favorites.length > 0) {
+      base.push({ id: 'fav', label: '★ Fav' });
+    }
+    return [...base, ...categories];
+  }
 
   function subItemsForCatIndex(catIdx) {
+    const catItems = getCatItems();
     const cat = catItems[catIdx] || catItems[0];
     if (cat.id === 'normal') return [filterById.get('normal')];
+    if (cat.id === 'fav') {
+      return state.favorites.map((id) => filterById.get(id)).filter(Boolean);
+    }
     return filters.filter((f) => f.cat === cat.id);
   }
 
@@ -74,7 +84,9 @@ export function createRailSelector({
     }
   }
 
-  function renderCatRail() {
+  function renderCatRail(animate = false) {
+    const catItems = getCatItems();
+    state.catIndex = Math.max(0, Math.min(catItems.length - 1, state.catIndex));
     catTrack.innerHTML = '';
     catItems.forEach((cat, i) => {
       const btn = document.createElement('button');
@@ -91,18 +103,20 @@ export function createRailSelector({
       });
       catTrack.appendChild(btn);
     });
-    positionRail(catRail, catTrack, state.catIndex, false);
+    positionRail(catRail, catTrack, state.catIndex, animate);
   }
 
   function renderSubRail(animate = false) {
     subTrack.innerHTML = '';
     const items = subItemsForCatIndex(state.catIndex);
+    state.subIndex = Math.max(0, Math.min(Math.max(0, items.length - 1), state.subIndex));
     items.forEach((f, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'rail-item rail-item-sub';
       btn.role = 'option';
-      btn.textContent = f.stillDither ? `${f.name} *` : f.name;
+      const isFav = state.favorites.includes(f.id);
+      btn.textContent = `${isFav ? '★ ' : ''}${f.name}${f.stillDither ? ' *' : ''}`;
       btn.title = f.stillDither ? 'Live ordered preview; exact error diffusion on shutter' : f.name;
       const active = i === state.subIndex && state.filterId === f.id;
       btn.classList.toggle('active', active);
@@ -117,6 +131,7 @@ export function createRailSelector({
   }
 
   function selectCategory(idx) {
+    const catItems = getCatItems();
     const clamped = Math.max(0, Math.min(catItems.length - 1, idx));
     const cat = catItems[clamped];
     state.catIndex = clamped;
@@ -164,6 +179,40 @@ export function createRailSelector({
     onSync();
   }
 
+  function jumpToFilter(filterId) {
+    const f = filterById.get(filterId);
+    if (!f) return;
+    const catItems = getCatItems();
+    const cIdx = f.id === 'normal' ? 0 : catItems.findIndex((c) => c.id === f.cat);
+    if (cIdx < 0) return;
+    state.catIndex = cIdx;
+    const items = subItemsForCatIndex(cIdx);
+    const sIdx = items.findIndex((x) => x.id === f.id);
+    state.subIndex = Math.max(0, sIdx);
+    state.filterId = f.id;
+    renderCatRail(true);
+    renderSubRail(true);
+    onSync();
+  }
+
+  function refresh(prevCatId = null) {
+    const catItems = getCatItems();
+    const targetId = prevCatId || (catItems[state.catIndex] && catItems[state.catIndex].id);
+    const nextIdx = targetId ? catItems.findIndex((c) => c.id === targetId) : -1;
+    if (nextIdx >= 0) {
+      state.catIndex = nextIdx;
+      const items = subItemsForCatIndex(nextIdx);
+      const sIdx = items.findIndex((x) => x.id === state.filterId);
+      if (sIdx >= 0) state.subIndex = sIdx;
+    } else {
+      state.catIndex = 0;
+      state.subIndex = 0;
+      state.filterId = 'normal';
+    }
+    renderCatRail(false);
+    renderSubRail(false);
+  }
+
   function bindRailDrag(rail, track, isCat) {
     let dragging = false;
     let moved = false;
@@ -204,7 +253,6 @@ export function createRailSelector({
       const dx = e.clientX - startX;
       if (!moved && Math.abs(dx) > 5) {
         moved = true;
-        // Capture only once a drag starts so native tap/click fires cleanly.
         if (rail.setPointerCapture) rail.setPointerCapture(e.pointerId);
         track.classList.add('no-anim');
         rail.classList.add('dragging');
@@ -298,11 +346,11 @@ export function createRailSelector({
   }
 
   function init() {
-    renderCatRail();
+    renderCatRail(false);
     renderSubRail(false);
     bindRailDrag(catRail, catTrack, true);
     bindRailDrag(subRail, subTrack, false);
   }
 
-  return { init, recenter };
+  return { init, recenter, jumpToFilter, refresh, getCatItems };
 }

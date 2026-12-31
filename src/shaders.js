@@ -36,6 +36,7 @@ uniform vec4 uCrop;      // (offsetX, offsetY, scaleX, scaleY)
 uniform int uFilter;
 uniform float uStrength;
 uniform float uMirror;
+uniform float uExposure;
 uniform float uTime;
 
 float luma(vec3 c) {
@@ -130,7 +131,7 @@ ${CINEMA_GLSL}
 
 void main() {
   vec2 srcUv = toSrcUv(vUv);
-  vec3 base = texture(uTex, srcUv).rgb;
+  vec3 base = clamp(texture(uTex, srcUv).rgb * exp2(uExposure * 0.65), 0.0, 1.0);
   vec3 filtered = applyFilter(base, vUv, gl_FragCoord.xy);
   // Pixelate already incorporates strength in block size; still crossfade smoothly at low values.
   vec3 outCol = mix(base, filtered, uStrength);
