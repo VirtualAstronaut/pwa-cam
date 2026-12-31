@@ -117,10 +117,80 @@ button, input {
 
 /* Top bar */
 .top-deck {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.btn-dots {
+  font-size: 14px;
+  line-height: 1;
+  padding: 5px 10px;
+  letter-spacing: 0.08em;
+}
+
+/* Settings popover menu */
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 224px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface, #141413);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.settings-menu[hidden] { display: none; }
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.menu-row[hidden] { display: none; }
+
+.menu-row-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.menu-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.menu-export {
+  width: 100%;
+  text-align: center;
+}
+
+.menu-export[hidden] { display: none; }
+
+#app[data-ui="camera"] .settings-menu {
+  background: #1a1917;
+  border-color: #4d4942;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 40px rgba(0, 0, 0, 0.8);
 }
 
 .brand {
@@ -178,7 +248,7 @@ button, input {
   opacity: 0.75;
 }
 
-/* Viewfinder */
+/* Viewfinder — steady box across ratio changes; orientation controls vertical fill */
 .vf-bezel {
   position: relative;
   width: 100%;
@@ -191,23 +261,36 @@ button, input {
 .vf-stage {
   position: relative;
   width: 100%;
-  max-height: 58dvh;
-  aspect-ratio: 4 / 3;
   overflow: hidden;
   background: #000;
 }
 
-#app[data-ratio="1:1"] .vf-stage {
-  aspect-ratio: 1 / 1;
-  max-width: 58dvh;
+/* Portrait layout fills available vertical viewport cleanly */
+#app[data-orient="portrait"] .chassis {
+  max-width: 520px;
+  height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b));
 }
 
-#app[data-ratio="4:3"] .vf-stage {
-  aspect-ratio: 4 / 3;
+#app[data-orient="portrait"] .vf-bezel {
+  flex: 1 1 auto;
+  min-height: 220px;
+  align-items: stretch;
 }
 
-#app[data-ratio="16:9"] .vf-stage {
-  aspect-ratio: 16 / 9;
+#app[data-orient="portrait"] .vf-stage {
+  width: 100%;
+  height: 100%;
+}
+
+/* Landscape layout uses a steady wide viewfinder box */
+#app[data-orient="landscape"] .chassis {
+  max-width: 820px;
+}
+
+#app[data-orient="landscape"] .vf-stage {
+  width: 100%;
+  height: min(56dvh, calc(100dvh - 260px));
+  min-height: 240px;
 }
 
 #viewfinder {
@@ -368,6 +451,18 @@ button, input {
 .cat-tab.active {
   color: var(--fg);
   border-bottom-color: var(--line-strong);
+}
+
+/* Strong active state for Normal reset button */
+.normal-tab {
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+}
+
+.normal-tab.active {
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
+  border-color: var(--line-strong);
 }
 
 .filter-strip {
@@ -736,9 +831,6 @@ input[type="range"]::-moz-range-thumb {
 }
 
 #app[data-ui="camera"] .vf-stage {
-  width: auto;
-  height: min(52dvh, calc(100dvh - 340px));
-  max-width: 100%;
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
@@ -780,16 +872,8 @@ input[type="range"]::-moz-range-thumb {
   border-color: #a19b90;
 }
 
-/* Knurled exposure/strength wheel track */
-#app[data-ui="camera"] .strength-row {
-  background: #111110;
-  border: 1px solid #35322d;
-  border-radius: 4px;
-  padding: 7px 10px;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
-}
-
-#app[data-ui="camera"] input[type="range"] {
+/* Knurled exposure/strength wheel track inside settings menu */
+#app[data-ui="camera"] .settings-menu input[type="range"] {
   height: 14px;
   border-radius: 2px;
   background:
@@ -803,7 +887,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid #48443e;
 }
 
-#app[data-ui="camera"] input[type="range"]::-webkit-slider-thumb {
+#app[data-ui="camera"] .settings-menu input[type="range"]::-webkit-slider-thumb {
   width: 14px;
   height: 22px;
   border-radius: 2px;
@@ -812,7 +896,7 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
 }
 
-#app[data-ui="camera"] input[type="range"]::-moz-range-thumb {
+#app[data-ui="camera"] .settings-menu input[type="range"]::-moz-range-thumb {
   width: 14px;
   height: 22px;
   border-radius: 2px;
@@ -1006,7 +1090,8 @@ input[type="range"]::-moz-range-thumb {
   #app[data-ui="minimal"] .chassis { padding: 8px; }
   #app[data-ui="camera"] .chassis { padding: 12px 10px 14px; border-radius: 10px; }
   #app[data-ui="camera"] .hud-lcd { width: 100%; justify-content: space-between; order: 3; }
-  #app[data-ui="camera"] .vf-stage { width: 100%; height: auto; }
+  #app[data-orient="portrait"] .chassis { height: calc(100dvh - 14px - var(--safe-t) - var(--safe-b)); }
+  #app[data-orient="landscape"] .vf-stage { height: min(46dvh, 260px); min-height: 180px; }
   .hud-fps { display: none; }
   .cat-row, .cat-tabs { gap: 2px; }
   .cat-tab { padding: 5px 5px; font-size: 9.5px; letter-spacing: 0.05em; }

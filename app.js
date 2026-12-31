@@ -173,37 +173,31 @@ vec3 applyFilter(vec3 base, vec2 uv, vec2 px) {
     return clamp(c, 0.0, 1.0);
   }
 
-  // 9: iPhone 7 (2016 Apple ISP look: softer detail, warm skin, gentle highlight rolloff, mild noise)
+  // 9: iPhone 7 (authentic 2016 Apple P3 look: rich natural blacks, warm daylight tone, crisp contrast)
   if (uFilter == 9) {
-    vec2 texel = 1.15 / uRes;
+    vec2 texel = 0.85 / uRes;
     vec3 blur = (
       sampleSrc(uv + vec2(texel.x, 0.0)) +
       sampleSrc(uv - vec2(texel.x, 0.0)) +
       sampleSrc(uv + vec2(0.0, texel.y)) +
       sampleSrc(uv - vec2(0.0, texel.y))
     ) * 0.25;
-    // Slight softening kills hyper-sharp modern computational look.
-    vec3 c = mix(base, blur, 0.36);
+    // Slight natural optical softening without losing crisp 12MP clarity.
+    vec3 c = mix(base, blur, 0.10);
+    // Grounded 2016 non-Deep-Fusion contrast (no milky shadow lift).
+    c = sCurve(c, 0.36);
+    c = pow(max(c, 0.0), vec3(1.04));
     float g = luma(c);
-    // Warm-golden AWB bias in mids/highs, tiny cool-green toe in shadows.
-    vec3 shadowTint = vec3(0.98, 1.01, 0.99);
-    vec3 highTint = vec3(1.055, 1.018, 0.935);
-    c *= mix(shadowTint, highTint, smoothstep(0.15, 0.85, g));
-    // Restrained dynamic range: gentle lifted shadows + soft bloomed highlight rolloff.
-    c = c / (c + 0.92) * 1.92;
-    c = mix(vec3(0.035, 0.033, 0.030), c, 0.96);
-    c = adjustSat(c, 0.94);
-    // Fine 2016 12MP sensor chroma + luma noise in shadows.
-    float shMask = 1.0 - smoothstep(0.05, 0.55, g);
-    vec3 sensorNoise = vec3(
-      hash(px + grainTick * 11.1) - 0.5,
-      hash(px + grainTick * 13.7 + 7.1) - 0.5,
-      hash(px + grainTick * 19.3 + 3.7) - 0.5
-    );
-    c += (vec3(grain * 0.022) + sensorNoise * 0.016) * (0.35 + 0.65 * shMask);
-    // Very slight warm highlight halo bloom.
-    c += max(blur - 0.72, 0.0) * vec3(0.18, 0.16, 0.11);
-    return clamp(c * mix(0.92, 1.0, vig), 0.0, 1.0);
+    // Warm-golden P3 daylight balance in mids/highs while keeping blacks neutral.
+    vec3 balance = mix(vec3(0.99, 1.00, 1.01), vec3(1.045, 1.012, 0.942), smoothstep(0.18, 0.88, g));
+    c *= balance;
+    // Punchy natural saturation (not desaturated, not neon).
+    c = adjustSat(c, 1.12);
+    // Subtle crisp highlight rolloff & light edge vignette.
+    c += max(blur - 0.82, 0.0) * vec3(0.14, 0.12, 0.08);
+    float shMask = 1.0 - smoothstep(0.05, 0.45, g);
+    c += vec3(grain * 0.012) * (0.25 + 0.75 * shMask);
+    return clamp(c * mix(0.95, 1.0, vig), 0.0, 1.0);
   }
 
   // 10: Vivid
@@ -469,20 +463,98 @@ async function dbClear() {
   });
 }
 
+// ---------- Zero-Dependency ZIP Writer (STORE mode for already-compressed JPG/MP4/WebM) ----------
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32Bytes(u8) {
+  let c = 0xffffffff;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+async function buildZipBlob(items) {
+  const enc = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const item of items) {
+    const nameBytes = enc.encode(item.name);
+    const data = new Uint8Array(await item.blob.arrayBuffer());
+    const crc = crc32Bytes(data);
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+    localParts.push(lh, data);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    centralParts.push(ch);
+
+    offset += lh.length + data.length;
+  }
+
+  let centralSize = 0;
+  for (const p of centralParts) centralSize += p.length;
+
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, items.length, true);
+  ev.setUint16(10, items.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' });
+}
+
 // ---------- State ----------
 
 const RATIOS = ['4:3', '1:1', '16:9'];
 const RATIO_VAL = { '4:3': 4 / 3, '1:1': 1, '16:9': 16 / 9 };
+const RATIO_ZOOM = { '16:9': 1.0, '4:3': 1.18, '1:1': 1.38 };
+
+const defaultOrient = window.innerHeight >= window.innerWidth ? 'portrait' : 'landscape';
 
 const state = {
-  uiMode: localStorage.getItem('pwa_cam_ui') || 'minimal', // 'minimal' | 'camera'
-  theme: localStorage.getItem('pwa_cam_theme') || 'dark',  // 'dark' | 'light'
+  uiMode: localStorage.getItem('pwa_cam_ui') || 'minimal',       // 'minimal' | 'camera'
+  theme: localStorage.getItem('pwa_cam_theme') || 'dark',        // 'dark' | 'light'
+  orient: localStorage.getItem('pwa_cam_orient') || defaultOrient, // 'portrait' | 'landscape'
+  saveMode: localStorage.getItem('pwa_cam_save') || 'batch',     // 'batch' | 'instant'
+  menuOpen: false,
   cat: 'bw',
   filterId: 'normal',
   strength: 100,
   ratio: '4:3',
-  facing: 'user',
-  mirror: true,
+  facing: 'environment',
+  mirror: false,
   stream: null,
   staticImage: null,
   recording: false,
@@ -491,6 +563,7 @@ const state = {
   recStart: 0,
   recTimer: null,
   galleryUrls: [],
+  batchItems: [],
 };
 
 // ---------- DOM ----------
@@ -506,8 +579,14 @@ const els = {
   retryCamBtn: $('retry-cam-btn'),
   openPhotoBtn: $('open-photo-btn'),
   fileInput: $('file-input'),
+  orientToggle: $('orient-toggle'),
+  menuToggle: $('menu-toggle'),
+  settingsMenu: $('settings-menu'),
   uiToggle: $('ui-toggle'),
+  themeRow: $('theme-row'),
   themeToggle: $('theme-toggle'),
+  saveModeBtn: $('save-mode-btn'),
+  menuExportBtn: $('menu-export-btn'),
   ratioBtn: $('ratio-btn'),
   camBtn: $('cam-btn'),
   mirrorBtn: $('mirror-btn'),
@@ -524,13 +603,14 @@ const els = {
   normalBtn: $('normal-btn'),
   // Readouts (visible in realistic camera mode)
   hudFilter: $('hud-filter'),
-  hudStrength: $('hud-strength'),
   hudRatio: $('hud-ratio'),
+  hudZoom: $('hud-zoom'),
   hudMir: $('hud-mir'),
   hudFps: $('hud-fps'),
   // Gallery modal
   galleryModal: $('gallery-modal'),
   galleryGrid: $('gallery-grid'),
+  galleryExport: $('gallery-export'),
   galleryClose: $('gallery-close'),
   galleryClear: $('gallery-clear'),
   lightbox: $('lightbox'),
@@ -608,7 +688,7 @@ function initGL() {
   return true;
 }
 
-function computeCrop(srcW, srcH, dstW, dstH) {
+function computeCrop(srcW, srcH, dstW, dstH, zoom = 1.0) {
   const srcA = srcW / srcH;
   const dstA = dstW / dstH;
   let sx = 1, sy = 1;
@@ -617,27 +697,36 @@ function computeCrop(srcW, srcH, dstW, dstH) {
   } else {
     sy = srcA / dstA;
   }
+  sx /= zoom;
+  sy /= zoom;
   return [(1 - sx) * 0.5, (1 - sy) * 0.5, sx, sy];
 }
 
 function resizeCanvasForSource(srcW, srcH) {
-  const ratio = RATIO_VAL[state.ratio];
   const rect = els.canvas.parentElement.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  // Keep canvas matching displayed aspect box up to crisp 1280px cap for stable 60fps.
-  const targetW = Math.min(1280, Math.max(320, Math.round(rect.width * dpr)));
-  const targetH = Math.round(targetW / ratio);
+  // Keep viewfinder canvas locked to its steady container (ratio changes adjust zoom, not box size).
+  const w = Math.max(240, Math.round(rect.width * dpr));
+  const h = Math.max(240, Math.round(rect.height * dpr));
+  const scale = Math.min(1, 1280 / Math.max(w, h));
+  const targetW = Math.max(240, Math.round(w * scale));
+  const targetH = Math.max(240, Math.round(h * scale));
   if (els.canvas.width !== targetW || els.canvas.height !== targetH) {
     els.canvas.width = targetW;
     els.canvas.height = targetH;
   }
-  return computeCrop(srcW, srcH, els.canvas.width, els.canvas.height);
+  return computeCrop(srcW, srcH, els.canvas.width, els.canvas.height, RATIO_ZOOM[state.ratio]);
 }
 
-function renderSource(source, srcW, srcH, filterId, strength, mirror, targetW, targetH) {
+function renderSource(source, srcW, srcH, filterId, strength, mirror, targetW, targetH, zoom = RATIO_ZOOM[state.ratio]) {
   const crop = targetW && targetH
-    ? computeCrop(srcW, srcH, targetW, targetH)
+    ? computeCrop(srcW, srcH, targetW, targetH, zoom)
     : resizeCanvasForSource(srcW, srcH);
+
+  if (targetW && targetH && (els.canvas.width !== targetW || els.canvas.height !== targetH)) {
+    els.canvas.width = targetW;
+    els.canvas.height = targetH;
+  }
 
   gl.viewport(0, 0, els.canvas.width, els.canvas.height);
   gl.activeTexture(gl.TEXTURE0);
@@ -761,6 +850,52 @@ function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 }
 
+function captureDimensions() {
+  const r = RATIO_VAL[state.ratio];
+  const isPortrait = state.orient === 'portrait' && r !== 1;
+  const aspect = isPortrait ? 1 / r : r;
+  const maxLong = 1280;
+  if (aspect >= 1) {
+    return [maxLong, Math.round(maxLong / aspect)];
+  }
+  return [Math.round(maxLong * aspect), maxLong];
+}
+
+async function saveCapture(record) {
+  try {
+    await dbAdd(record);
+    await refreshGalleryCount();
+  } catch {
+    // Fallback to immediate download only if IndexedDB rejects (e.g. storage full).
+    downloadBlob(record.blob, record.name);
+    toast('Saved directly (gallery full)');
+    return;
+  }
+
+  if (state.saveMode === 'instant') {
+    downloadBlob(record.blob, record.name);
+    toast(`Saved ${record.filter}`);
+  } else {
+    state.batchItems.push({ name: record.name, blob: record.blob });
+    syncUIState();
+    toast(`Queued ${state.batchItems.length} · Batch`);
+  }
+}
+
+async function exportZip(items, clearBatch = false) {
+  if (!items.length) {
+    toast('Nothing to save');
+    return;
+  }
+  const zip = await buildZipBlob(items);
+  downloadBlob(zip, `pwa-cam_${stamp()}.zip`);
+  if (clearBatch) {
+    state.batchItems = [];
+    syncUIState();
+  }
+  toast(`Saved ${items.length} in ZIP`);
+}
+
 async function capturePhoto() {
   if (!lastFrameOk || !gl) {
     toast('Start camera or open a photo first');
@@ -769,31 +904,32 @@ async function capturePhoto() {
 
   flashEffect();
   const filter = FILTER_BY_ID.get(state.filterId) || FILTER_BY_ID.get('normal');
+  const src = state.staticImage || els.video;
+  const srcW = state.staticImage ? state.staticImage.naturalWidth : els.video.videoWidth;
+  const srcH = state.staticImage ? state.staticImage.naturalHeight : els.video.videoHeight;
+  const prevW = els.canvas.width;
+  const prevH = els.canvas.height;
+  const [outW, outH] = captureDimensions();
+  const zoom = RATIO_ZOOM[state.ratio];
+
   let outCanvas = null;
-
   if (filter.stillDither) {
-    // Render un-dithered cropped base into a clean canvas, then run exact JS error diffusion.
-    const prevW = els.canvas.width;
-    const prevH = els.canvas.height;
-    const src = state.staticImage || els.video;
-    const srcW = state.staticImage ? state.staticImage.naturalWidth : els.video.videoWidth;
-    const srcH = state.staticImage ? state.staticImage.naturalHeight : els.video.videoHeight;
-
-    renderSource(src, srcW, srcH, 'normal', 1.0, state.mirror, prevW, prevH);
+    renderSource(src, srcW, srcH, 'normal', 1.0, state.mirror, outW, outH, zoom);
     const snap = document.createElement('canvas');
-    snap.width = prevW;
-    snap.height = prevH;
+    snap.width = outW;
+    snap.height = outH;
     snap.getContext('2d').drawImage(els.canvas, 0, 0);
-
     outCanvas = applyErrorDiffusion(snap, filter.stillDither, state.strength / 100);
-    // Restore live preview immediately on next frame.
-    renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, prevW, prevH);
   } else {
+    renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, outW, outH, zoom);
     outCanvas = document.createElement('canvas');
-    outCanvas.width = els.canvas.width;
-    outCanvas.height = els.canvas.height;
+    outCanvas.width = outW;
+    outCanvas.height = outH;
     outCanvas.getContext('2d').drawImage(els.canvas, 0, 0);
   }
+
+  // Restore live viewfinder size immediately.
+  renderSource(src, srcW, srcH, state.filterId, state.strength / 100, state.mirror, prevW, prevH, zoom);
 
   const blob = await new Promise((res) => outCanvas.toBlob(res, 'image/jpeg', 0.92));
   if (!blob) {
@@ -801,24 +937,15 @@ async function capturePhoto() {
     return;
   }
 
-  const name = `pwa-cam_${filter.id}_${stamp()}.jpg`;
-  downloadBlob(blob, name);
-
-  try {
-    await dbAdd({
-      type: 'image',
-      mime: 'image/jpeg',
-      blob,
-      name,
-      filter: filter.name,
-      ratio: state.ratio,
-      createdAt: Date.now(),
-    });
-    await refreshGalleryCount();
-    toast(`Saved ${filter.name}`);
-  } catch {
-    toast(`Downloaded (gallery full)`);
-  }
+  await saveCapture({
+    type: 'image',
+    mime: 'image/jpeg',
+    blob,
+    name: `pwa-cam_${filter.id}_${stamp()}.jpg`,
+    filter: filter.name,
+    ratio: state.ratio,
+    createdAt: Date.now(),
+  });
 }
 
 function pickVideoMime() {
@@ -884,24 +1011,15 @@ function toggleRecording() {
     const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(state.recChunks, { type: actualMime });
     const filter = FILTER_BY_ID.get(state.filterId) || FILTER_BY_ID.get('normal');
-    const name = `pwa-cam_${filter.id}_${stamp()}.${ext}`;
-    downloadBlob(blob, name);
-
-    try {
-      await dbAdd({
-        type: 'video',
-        mime: actualMime,
-        blob,
-        name,
-        filter: filter.name,
-        ratio: state.ratio,
-        createdAt: Date.now(),
-      });
-      await refreshGalleryCount();
-      toast('Video saved');
-    } catch {
-      toast('Video downloaded (gallery full)');
-    }
+    await saveCapture({
+      type: 'video',
+      mime: actualMime,
+      blob,
+      name: `pwa-cam_${filter.id}_${stamp()}.${ext}`,
+      filter: filter.name,
+      ratio: state.ratio,
+      createdAt: Date.now(),
+    });
   };
 
   recorder.start(200);
@@ -1020,27 +1138,43 @@ function toast(msg) {
 function syncUIState() {
   els.app.dataset.ui = state.uiMode;
   els.app.dataset.theme = state.theme;
+  els.app.dataset.orient = state.orient;
   els.app.dataset.ratio = state.ratio;
+
+  els.orientToggle.textContent = state.orient === 'portrait' ? 'LAND' : 'PORT';
+  els.orientToggle.setAttribute('aria-label', state.orient === 'portrait' ? 'Switch to landscape layout' : 'Switch to portrait layout');
   els.uiToggle.textContent = state.uiMode === 'minimal' ? 'BODY' : 'GRID';
   els.uiToggle.setAttribute('aria-label', state.uiMode === 'minimal' ? 'Switch to camera body UI' : 'Switch to minimal grid UI');
   els.themeToggle.textContent = state.theme === 'dark' ? 'LIGHT' : 'DARK';
+  els.themeRow.hidden = state.uiMode === 'camera';
+  els.saveModeBtn.textContent = state.saveMode === 'batch' ? 'BATCH' : 'INSTANT';
+  els.menuExportBtn.hidden = state.batchItems.length === 0;
+  els.menuExportBtn.textContent = `SAVE BATCH (${state.batchItems.length})`;
+  els.settingsMenu.hidden = !state.menuOpen;
+  els.menuToggle.setAttribute('aria-expanded', String(state.menuOpen));
+  els.menuToggle.classList.toggle('active', state.menuOpen);
+
   els.ratioBtn.textContent = state.ratio;
   els.mirrorBtn.classList.toggle('active', state.mirror);
   els.mirrorBtn.setAttribute('aria-pressed', String(state.mirror));
   els.camBtn.textContent = state.facing === 'user' ? 'FRONT' : 'REAR';
 
   const f = FILTER_BY_ID.get(state.filterId) || FILTER_BY_ID.get('normal');
+  const isNormal = state.filterId === 'normal';
   els.hudFilter.textContent = f.code;
-  els.hudStrength.textContent = `${state.strength}%`;
   els.hudRatio.textContent = state.ratio;
+  els.hudZoom.textContent = `${RATIO_ZOOM[state.ratio].toFixed(1)}×`;
   els.hudMir.textContent = state.mirror ? 'MIR' : 'RAW';
   els.strengthVal.textContent = `${state.strength}%`;
   els.strengthSlider.value = String(state.strength);
-  els.normalBtn.classList.toggle('active', state.filterId === 'normal');
+  els.normalBtn.classList.toggle('active', isNormal);
+  els.normalBtn.setAttribute('aria-pressed', String(isNormal));
 
   document.documentElement.dataset.theme = state.theme;
   localStorage.setItem('pwa_cam_ui', state.uiMode);
   localStorage.setItem('pwa_cam_theme', state.theme);
+  localStorage.setItem('pwa_cam_orient', state.orient);
+  localStorage.setItem('pwa_cam_save', state.saveMode);
 }
 
 function renderCategories() {
@@ -1085,6 +1219,25 @@ function renderFilters() {
 // ---------- Wire Events ----------
 
 function wireEvents() {
+  els.orientToggle.addEventListener('click', () => {
+    state.orient = state.orient === 'portrait' ? 'landscape' : 'portrait';
+    syncUIState();
+  });
+
+  els.menuToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.menuOpen = !state.menuOpen;
+    syncUIState();
+  });
+
+  els.settingsMenu.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', () => {
+    if (state.menuOpen) {
+      state.menuOpen = false;
+      syncUIState();
+    }
+  });
+
   els.uiToggle.addEventListener('click', () => {
     state.uiMode = state.uiMode === 'minimal' ? 'camera' : 'minimal';
     syncUIState();
@@ -1095,10 +1248,23 @@ function wireEvents() {
     syncUIState();
   });
 
+  els.saveModeBtn.addEventListener('click', () => {
+    state.saveMode = state.saveMode === 'batch' ? 'instant' : 'batch';
+    syncUIState();
+    toast(state.saveMode === 'batch' ? 'Batch save on (non-blocking)' : 'Instant download on');
+  });
+
+  els.menuExportBtn.addEventListener('click', async () => {
+    state.menuOpen = false;
+    syncUIState();
+    await exportZip(state.batchItems, true);
+  });
+
   els.ratioBtn.addEventListener('click', () => {
     const next = (RATIOS.indexOf(state.ratio) + 1) % RATIOS.length;
     state.ratio = RATIOS[next];
     syncUIState();
+    toast(`${state.ratio} · ${RATIO_ZOOM[state.ratio].toFixed(1)}×`);
   });
 
   els.mirrorBtn.addEventListener('click', () => {
@@ -1115,8 +1281,10 @@ function wireEvents() {
 
   els.normalBtn.addEventListener('click', () => {
     state.filterId = 'normal';
+    state.strength = 100;
     renderFilters();
     syncUIState();
+    toast('Reset to Normal');
   });
 
   els.strengthSlider.addEventListener('input', () => {
@@ -1151,6 +1319,15 @@ function wireEvents() {
     els.fileInput.value = '';
   });
 
+  els.galleryExport.addEventListener('click', async () => {
+    try {
+      const items = await dbList();
+      await exportZip(items, true);
+    } catch {
+      toast('Could not export ZIP');
+    }
+  });
+
   els.galleryClose.addEventListener('click', () => {
     els.galleryModal.hidden = true;
     revokeGalleryUrls();
@@ -1159,6 +1336,8 @@ function wireEvents() {
   els.galleryClear.addEventListener('click', async () => {
     if (!confirm('Delete all saved captures?')) return;
     await dbClear();
+    state.batchItems = [];
+    syncUIState();
     await refreshGalleryCount();
     openGallery();
   });
@@ -1179,7 +1358,10 @@ function wireEvents() {
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape') {
-      if (!els.lightbox.hidden) closeLightbox();
+      if (state.menuOpen) {
+        state.menuOpen = false;
+        syncUIState();
+      } else if (!els.lightbox.hidden) closeLightbox();
       else if (!els.galleryModal.hidden) {
         els.galleryModal.hidden = true;
         revokeGalleryUrls();

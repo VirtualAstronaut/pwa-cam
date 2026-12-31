@@ -6,7 +6,7 @@ export const CATEGORIES = [
   { id: 'bw', label: 'B&W' },
   { id: 'nothing', label: 'Nothing' },
   { id: 'iphone', label: 'iPhone' },
-  { id: 'pixel', label: 'Pixel' },
+  { id: 'retro', label: 'Retro' },
   { id: 'dither', label: 'Dither' },
 ];
 
@@ -40,10 +40,10 @@ export const FILTERS = [
   { id: 'cozy', shaderId: 20, name: 'Cozy', code: 'CZY', cat: 'iphone' },
   { id: 'bright', shaderId: 21, name: 'Bright', code: 'BRT', cat: 'iphone' },
 
-  // Pixel & Retro
-  { id: 'pixelate', shaderId: 22, name: 'Pixelate', code: 'PXL', cat: 'pixel' },
-  { id: 'gameboy', shaderId: 23, name: 'Game Boy', code: 'DMG', cat: 'pixel' },
-  { id: 'crt', shaderId: 24, name: 'CRT', code: 'CRT', cat: 'pixel' },
+  // Retro (renamed from Pixel to avoid confusion with Google Pixel phones)
+  { id: 'mosaic', shaderId: 22, name: 'Mosaic', code: 'MOS', cat: 'retro' },
+  { id: 'gameboy', shaderId: 23, name: 'Game Boy', code: 'DMG', cat: 'retro' },
+  { id: 'crt', shaderId: 24, name: 'CRT', code: 'CRT', cat: 'retro' },
 
   // Dither & Print
   { id: 'bayer-2', shaderId: 25, name: 'Bayer 2×2', code: 'BY2', cat: 'dither' },

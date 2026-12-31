@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0a0a0a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="Fast WebGL2 PWA camera with B&W, Nothing, iPhone, Pixel, and Dither filters." />
+  <meta name="description" content="Fast WebGL2 PWA camera with B&W, Nothing, iPhone, Retro, and Dither filters." />
   <title>pwa-cam</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div id="app" data-ui="minimal" data-theme="dark" data-ratio="4:3" data-recording="false">
+  <div id="app" data-ui="minimal" data-theme="dark" data-orient="portrait" data-ratio="4:3" data-recording="false">
     <main class="chassis" aria-label="Camera interface">
       <!-- Corner screws visible in realistic camera body mode -->
       <span class="screw screw-tl" aria-hidden="true"></span>
@@ -30,19 +30,43 @@
 
         <div class="hud-lcd" aria-label="Camera status readout">
           <span class="hud-item"><small>FLT</small><strong id="hud-filter">STD</strong></span>
-          <span class="hud-item"><small>STR</small><strong id="hud-strength">100%</strong></span>
           <span class="hud-item"><small>ASP</small><strong id="hud-ratio">4:3</strong></span>
-          <span class="hud-item"><small>IMG</small><strong id="hud-mir">MIR</strong></span>
+          <span class="hud-item"><small>ZOM</small><strong id="hud-zoom">1.0×</strong></span>
+          <span class="hud-item"><small>IMG</small><strong id="hud-mir">RAW</strong></span>
           <span class="hud-item hud-fps"><strong id="hud-fps">-- FPS</strong></span>
         </div>
 
         <div class="top-actions">
-          <button id="theme-toggle" type="button" class="btn btn-sm" title="Toggle light/dark">LIGHT</button>
-          <button id="ui-toggle" type="button" class="btn btn-sm" title="Toggle minimal / camera body">BODY</button>
+          <button id="orient-toggle" type="button" class="btn btn-sm" title="Switch portrait / landscape layout">LAND</button>
+          <button id="menu-toggle" type="button" class="btn btn-sm btn-dots" aria-expanded="false" aria-controls="settings-menu" aria-label="Open settings menu" title="Settings">···</button>
+        </div>
+
+        <!-- Settings Popover Menu -->
+        <div id="settings-menu" class="settings-menu" role="menu" hidden>
+          <div class="menu-row">
+            <span class="menu-label">UI MODE</span>
+            <button id="ui-toggle" type="button" class="btn btn-sm" title="Toggle minimal / camera body">BODY</button>
+          </div>
+          <div class="menu-row" id="theme-row">
+            <span class="menu-label">THEME</span>
+            <button id="theme-toggle" type="button" class="btn btn-sm" title="Toggle light/dark">LIGHT</button>
+          </div>
+          <div class="menu-row menu-row-col">
+            <div class="menu-row-head">
+              <label for="strength-slider" class="menu-label">STRENGTH</label>
+              <output id="strength-val" for="strength-slider" class="strength-val">100%</output>
+            </div>
+            <input id="strength-slider" type="range" min="0" max="100" value="100" />
+          </div>
+          <div class="menu-row">
+            <span class="menu-label">SAVING</span>
+            <button id="save-mode-btn" type="button" class="btn btn-sm" title="Switch between batch save and instant download">BATCH</button>
+          </div>
+          <button id="menu-export-btn" type="button" class="btn btn-sm menu-export" hidden>SAVE BATCH (0)</button>
         </div>
       </header>
 
-      <!-- Viewfinder Stage -->
+      <!-- Viewfinder Stage (fixed box; aspect ratio adjusts zoom & frame guides without jumping) -->
       <section class="vf-bezel" aria-label="Viewfinder">
         <div class="vf-stage">
           <canvas id="viewfinder"></canvas>
@@ -77,19 +101,12 @@
       <section class="control-deck" aria-label="Camera controls">
         <!-- Category tabs + Normal reset -->
         <div class="cat-row">
-          <button id="normal-btn" type="button" class="cat-tab">Normal</button>
+          <button id="normal-btn" type="button" class="cat-tab normal-tab" aria-pressed="true">Normal</button>
           <div id="cat-tabs" class="cat-tabs" role="tablist" aria-label="Filter categories"></div>
         </div>
 
         <!-- Horizontal filter strip -->
         <div id="filter-strip" class="filter-strip" role="group" aria-label="Filters"></div>
-
-        <!-- Single strength dial / slider -->
-        <div class="strength-row">
-          <label for="strength-slider" class="strength-label">STRENGTH</label>
-          <input id="strength-slider" type="range" min="0" max="100" value="100" />
-          <output id="strength-val" for="strength-slider" class="strength-val">100%</output>
-        </div>
 
         <!-- Main action row -->
         <div class="action-bar">
@@ -98,7 +115,7 @@
               <span>LOG</span>
               <sup id="gallery-count" class="badge"></sup>
             </button>
-            <button id="ratio-btn" type="button" class="btn" aria-label="Cycle aspect ratio">4:3</button>
+            <button id="ratio-btn" type="button" class="btn" aria-label="Cycle aspect ratio zoom">4:3</button>
           </div>
 
           <div class="shutter-cluster">
@@ -111,8 +128,8 @@
           </div>
 
           <div class="action-group action-right">
-            <button id="mirror-btn" type="button" class="btn" aria-pressed="true" aria-label="Toggle mirror">MIR</button>
-            <button id="cam-btn" type="button" class="btn" aria-label="Switch front or rear camera">FRONT</button>
+            <button id="mirror-btn" type="button" class="btn" aria-pressed="false" aria-label="Toggle mirror">MIR</button>
+            <button id="cam-btn" type="button" class="btn" aria-label="Switch front or rear camera">REAR</button>
           </div>
         </div>
       </section>
@@ -126,6 +143,7 @@
       <div class="modal-head">
         <h2>GALLERY</h2>
         <div class="modal-actions">
+          <button id="gallery-export" type="button" class="btn btn-sm">ZIP ALL</button>
           <button id="gallery-clear" type="button" class="btn btn-sm">CLEAR</button>
           <button id="gallery-close" type="button" class="btn btn-sm">CLOSE</button>
         </div>
