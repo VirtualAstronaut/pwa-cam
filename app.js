@@ -535,16 +535,9 @@ async function buildZipBlob(items) {
   return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' });
 }
 
-// ---------- Arch Dial Config ----------
+// ---------- Two-Tier Linear Selector Config ----------
 
-const INNER_CATS = [{ id: 'normal', label: 'Normal' }, ...CATEGORIES];
-const ARCH_CX = 180;
-const ARCH_CY = 198;
-const ARCH_H = 128;
-const ARCH_R_OUT = 152;
-const ARCH_R_IN = 108;
-const ARCH_STEP_OUT = 31; // deg between presets on outer arch
-const ARCH_STEP_IN = 30;  // deg between categories on inner arch
+const CAT_ITEMS = [{ id: 'normal', label: 'Normal' }, ...CATEGORIES];
 
 // ---------- State ----------
 
@@ -559,12 +552,9 @@ const state = {
   theme: localStorage.getItem('pwa_cam_theme') || 'dark',            // 'dark' | 'light'
   orient: localStorage.getItem('pwa_cam_orient') || defaultOrient,   // 'portrait' | 'landscape'
   saveMode: localStorage.getItem('pwa_cam_save') || 'batch',         // 'batch' | 'instant'
-  selectorMode: localStorage.getItem('pwa_cam_selector') || 'dial',  // 'dial' | 'bar'
   menuOpen: false,
-  cat: 'bw',
-  innerCat: 'normal', // Highlighted category on inner arch ('normal' | cat.id)
-  outerIndex: 0,      // Active center index on outer arch (float while dragging)
-  innerIndex: 0,      // Active center index on inner arch (float while dragging)
+  catIndex: 0,        // Index into CAT_ITEMS (upper rail)
+  subIndex: 0,        // Index into active category presets (lower rail)
   filterId: 'normal',
   strength: 100,
   ratio: '4:3',
@@ -603,27 +593,22 @@ const els = {
   themeRow: $('theme-row'),
   themeToggle: $('theme-toggle'),
   saveModeBtn: $('save-mode-btn'),
-  selectorModeBtn: $('selector-mode-btn'),
   menuExportBtn: $('menu-export-btn'),
-  archSelector: $('arch-selector'),
-  archTicks: $('arch-ticks'),
-  archOuter: $('arch-outer'),
-  archInner: $('arch-inner'),
-  flatSelector: $('flat-selector'),
+  catRail: $('cat-rail'),
+  catTrack: $('cat-track'),
+  subRail: $('sub-rail'),
+  subTrack: $('sub-track'),
   ratioBtn: $('ratio-btn'),
   camBtn: $('cam-btn'),
   mirrorBtn: $('mirror-btn'),
   galleryBtn: $('gallery-btn'),
   galleryCount: $('gallery-count'),
-  catTabs: $('cat-tabs'),
-  filterStrip: $('filter-strip'),
   strengthSlider: $('strength-slider'),
   strengthVal: $('strength-val'),
   shutterBtn: $('shutter-btn'),
   recBtn: $('rec-btn'),
   recDot: $('rec-dot'),
   recTime: $('rec-time'),
-  normalBtn: $('normal-btn'),
   // Readouts (visible in realistic camera mode)
   hudFilter: $('hud-filter'),
   hudRatio: $('hud-ratio'),
@@ -1191,7 +1176,6 @@ function syncUIState() {
   els.app.dataset.theme = state.theme;
   els.app.dataset.orient = state.orient;
   els.app.dataset.ratio = state.ratio;
-  els.app.dataset.selector = state.selectorMode;
 
   els.orientToggle.textContent = state.orient === 'portrait' ? 'LAND' : 'PORT';
   els.orientToggle.setAttribute('aria-label', state.orient === 'portrait' ? 'Switch to landscape layout' : 'Switch to portrait layout');
@@ -1199,9 +1183,6 @@ function syncUIState() {
   els.uiToggle.setAttribute('aria-label', state.uiMode === 'minimal' ? 'Switch to camera body UI' : 'Switch to minimal grid UI');
   els.themeToggle.textContent = state.theme === 'dark' ? 'LIGHT' : 'DARK';
   els.themeRow.hidden = state.uiMode === 'camera';
-  els.selectorModeBtn.textContent = state.selectorMode === 'dial' ? 'DIAL' : 'BAR';
-  els.archSelector.hidden = state.selectorMode !== 'dial';
-  els.flatSelector.hidden = state.selectorMode !== 'bar';
   els.saveModeBtn.textContent = state.saveMode === 'batch' ? 'BATCH' : 'INSTANT';
   els.menuExportBtn.hidden = state.batchItems.length === 0;
   els.menuExportBtn.textContent = `SAVE BATCH (${state.batchItems.length})`;
@@ -1215,151 +1196,158 @@ function syncUIState() {
   els.camBtn.textContent = state.facing === 'user' ? 'FRONT' : 'REAR';
 
   const f = FILTER_BY_ID.get(state.filterId) || FILTER_BY_ID.get('normal');
-  const isNormal = state.filterId === 'normal';
   els.hudFilter.textContent = f.code;
   els.hudRatio.textContent = state.ratio;
   els.hudZoom.textContent = `${RATIO_ZOOM[state.ratio].toFixed(1)}×`;
   els.hudMir.textContent = state.mirror ? 'MIR' : 'RAW';
   els.strengthVal.textContent = `${state.strength}%`;
   els.strengthSlider.value = String(state.strength);
-  els.normalBtn.classList.toggle('active', isNormal);
-  els.normalBtn.setAttribute('aria-pressed', String(isNormal));
 
   document.documentElement.dataset.theme = state.theme;
   localStorage.setItem('pwa_cam_ui', state.uiMode);
   localStorage.setItem('pwa_cam_theme', state.theme);
   localStorage.setItem('pwa_cam_orient', state.orient);
   localStorage.setItem('pwa_cam_save', state.saveMode);
-  localStorage.setItem('pwa_cam_selector', state.selectorMode);
 }
 
-// ---------- Dual-Arch Rotary Dial Selector ----------
+// ---------- Two-Tier Stacked Linear Selector ----------
 
-function outerItemsForCat(catId) {
-  if (catId === 'normal') return [FILTER_BY_ID.get('normal')];
-  return FILTERS.filter((f) => f.cat === catId);
+function subItemsForCatIndex(catIdx) {
+  const cat = CAT_ITEMS[catIdx] || CAT_ITEMS[0];
+  if (cat.id === 'normal') return [FILTER_BY_ID.get('normal')];
+  return FILTERS.filter((f) => f.cat === cat.id);
 }
 
-function buildArchTicks() {
-  const ns = 'http://www.w3.org/2000/svg';
-  els.archTicks.innerHTML = '';
-  for (let deg = -56; deg <= 56; deg += 4) {
-    const rad = (deg * Math.PI) / 180;
-    const isMajor = deg % 12 === 0;
-    const r1 = 173 + (isMajor ? 0 : 3);
-    const r2 = 182;
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', (ARCH_CX + r1 * Math.sin(rad)).toFixed(1));
-    line.setAttribute('y1', (ARCH_CY - r1 * Math.cos(rad)).toFixed(1));
-    line.setAttribute('x2', (ARCH_CX + r2 * Math.sin(rad)).toFixed(1));
-    line.setAttribute('y2', (ARCH_CY - r2 * Math.cos(rad)).toFixed(1));
-    line.setAttribute('class', isMajor ? 'arch-tick major' : 'arch-tick');
-    els.archTicks.appendChild(line);
+function railOffsetForFloat(rail, track, floatIdx) {
+  const btns = track.children;
+  if (!btns.length) return 0;
+  const max = btns.length - 1;
+  const clamped = Math.max(0, Math.min(max, floatIdx));
+  const lo = Math.floor(clamped);
+  const hi = Math.min(max, lo + 1);
+  const t = clamped - lo;
+  const loCenter = btns[lo].offsetLeft + btns[lo].offsetWidth * 0.5;
+  const hiCenter = btns[hi].offsetLeft + btns[hi].offsetWidth * 0.5;
+  const center = loCenter + (hiCenter - loCenter) * t;
+  return rail.clientWidth * 0.5 - center;
+}
+
+function positionRail(rail, track, floatIdx, animate = true) {
+  track.classList.toggle('no-anim', !animate);
+  const tx = railOffsetForFloat(rail, track, floatIdx);
+  track.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+}
+
+function nearestIndexForTx(rail, track, tx) {
+  const btns = track.children;
+  if (!btns.length) return 0;
+  const viewCenter = rail.clientWidth * 0.5 - tx;
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < btns.length; i++) {
+    const c = btns[i].offsetLeft + btns[i].offsetWidth * 0.5;
+    const d = Math.abs(c - viewCenter);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
   }
+  return best;
 }
 
-function placeOnArch(el, deg, radius) {
-  const rad = (deg * Math.PI) / 180;
-  const xPct = ((ARCH_CX + radius * Math.sin(rad)) / 360) * 100;
-  const yPct = ((ARCH_CY - radius * Math.cos(rad)) / ARCH_H) * 100;
-  const abs = Math.abs(deg);
-  el.style.left = `${xPct.toFixed(2)}%`;
-  el.style.top = `${yPct.toFixed(2)}%`;
-  el.style.transform = `translate(-50%, -50%) rotate(${(deg * 0.55).toFixed(1)}deg)`;
-  el.style.opacity = abs > 64 ? '0' : (1 - Math.max(0, abs - 18) / 56).toFixed(2);
-  el.style.pointerEvents = abs > 62 ? 'none' : 'auto';
-}
-
-function renderArchInner() {
-  els.archInner.innerHTML = '';
-  const centerIdx = state.innerIndex;
-  INNER_CATS.forEach((cat, i) => {
+function renderCatRail() {
+  els.catTrack.innerHTML = '';
+  CAT_ITEMS.forEach((cat, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'arch-label arch-label-in';
+    btn.className = 'rail-item rail-item-cat';
+    btn.role = 'tab';
     btn.textContent = cat.label;
-    const isActive = cat.id === state.innerCat;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', String(isActive));
-    placeOnArch(btn, (i - centerIdx) * ARCH_STEP_IN, ARCH_R_IN);
+    const active = i === state.catIndex;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
     btn.addEventListener('click', (e) => {
       if (e.currentTarget.dataset.dragged === '1') return;
-      selectInnerCat(i);
+      selectCategory(i);
     });
-    els.archInner.appendChild(btn);
+    els.catTrack.appendChild(btn);
   });
+  positionRail(els.catRail, els.catTrack, state.catIndex, false);
 }
 
-function renderArchOuter() {
-  els.archOuter.innerHTML = '';
-  const items = outerItemsForCat(state.innerCat);
-  const centerIdx = state.outerIndex;
+function renderSubRail(animate = false) {
+  els.subTrack.innerHTML = '';
+  const items = subItemsForCatIndex(state.catIndex);
   items.forEach((f, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'arch-label arch-label-out';
+    btn.className = 'rail-item rail-item-sub';
+    btn.role = 'option';
     btn.textContent = f.stillDither ? `${f.name} *` : f.name;
     btn.title = f.stillDither ? 'Live ordered preview; exact error diffusion on shutter' : f.name;
-    const isActive = state.filterId === f.id;
-    btn.classList.toggle('active', isActive);
-    btn.classList.toggle('centered', Math.round(centerIdx) === i);
-    placeOnArch(btn, (i - centerIdx) * ARCH_STEP_OUT, ARCH_R_OUT);
+    const active = i === state.subIndex && state.filterId === f.id;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
     btn.addEventListener('click', (e) => {
       if (e.currentTarget.dataset.dragged === '1') return;
-      selectOuterPreset(i, true);
+      selectSubPreset(i, true);
     });
-    els.archOuter.appendChild(btn);
+    els.subTrack.appendChild(btn);
   });
+  positionRail(els.subRail, els.subTrack, state.subIndex, animate);
 }
 
-function updateArchPositionsOnly() {
-  const innerBtns = els.archInner.children;
-  for (let i = 0; i < innerBtns.length; i++) {
-    placeOnArch(innerBtns[i], (i - state.innerIndex) * ARCH_STEP_IN, ARCH_R_IN);
+function syncRailActiveClasses() {
+  const catBtns = els.catTrack.children;
+  for (let i = 0; i < catBtns.length; i++) {
+    const active = i === state.catIndex;
+    catBtns[i].classList.toggle('active', active);
+    catBtns[i].setAttribute('aria-selected', String(active));
   }
-  const outerBtns = els.archOuter.children;
-  for (let i = 0; i < outerBtns.length; i++) {
-    placeOnArch(outerBtns[i], (i - state.outerIndex) * ARCH_STEP_OUT, ARCH_R_OUT);
-    outerBtns[i].classList.toggle('centered', Math.round(state.outerIndex) === i);
+  const items = subItemsForCatIndex(state.catIndex);
+  const subBtns = els.subTrack.children;
+  for (let i = 0; i < subBtns.length; i++) {
+    const f = items[i];
+    const active = !!f && i === state.subIndex && state.filterId === f.id;
+    subBtns[i].classList.toggle('active', active);
+    subBtns[i].setAttribute('aria-selected', String(active));
   }
 }
 
-function selectInnerCat(idx) {
-  const clamped = Math.max(0, Math.min(INNER_CATS.length - 1, idx));
-  const cat = INNER_CATS[clamped];
-  state.innerIndex = clamped;
-  state.innerCat = cat.id;
+function selectCategory(idx) {
+  const clamped = Math.max(0, Math.min(CAT_ITEMS.length - 1, idx));
+  const cat = CAT_ITEMS[clamped];
+  state.catIndex = clamped;
+  // Reset lower sub-preset rail cleanly whenever category changes.
+  state.subIndex = 0;
 
   if (cat.id === 'normal') {
     state.filterId = 'normal';
     state.strength = 100;
-    state.outerIndex = 0;
+    toast('Reset to Normal');
   } else {
-    state.cat = cat.id;
-    const items = outerItemsForCat(cat.id);
-    const activePos = items.findIndex((f) => f.id === state.filterId);
-    state.outerIndex = activePos >= 0 ? activePos : 0;
-    renderCategories();
-    renderFilters();
+    const first = subItemsForCatIndex(clamped)[0];
+    if (first) {
+      state.filterId = first.id;
+      if (first.stillDither) toast('Exact diffusion runs on shutter');
+    }
   }
+
   if (navigator.vibrate) navigator.vibrate(6);
-  renderArchInner();
-  renderArchOuter();
+  syncRailActiveClasses();
+  positionRail(els.catRail, els.catTrack, state.catIndex, true);
+  renderSubRail(false);
   syncUIState();
 }
 
-function selectOuterPreset(idx, allowToggleReset = false) {
-  const items = outerItemsForCat(state.innerCat);
+function selectSubPreset(idx, allowNormalToggle = false) {
+  const items = subItemsForCatIndex(state.catIndex);
   if (!items.length) return;
   const clamped = Math.max(0, Math.min(items.length - 1, idx));
   const f = items[clamped];
-  state.outerIndex = clamped;
+  state.subIndex = clamped;
 
-  if (allowToggleReset && f.id === 'normal') {
-    state.filterId = 'normal';
-    state.strength = 100;
-    toast('Reset to Normal');
-  } else if (allowToggleReset && state.filterId === f.id) {
+  if (allowNormalToggle && f.id === 'normal') {
     state.filterId = 'normal';
     state.strength = 100;
     toast('Reset to Normal');
@@ -1367,119 +1355,87 @@ function selectOuterPreset(idx, allowToggleReset = false) {
     state.filterId = f.id;
     if (f.stillDither) toast('Exact diffusion runs on shutter');
   }
+
   if (navigator.vibrate) navigator.vibrate(6);
-  renderFilters();
-  renderArchOuter();
+  syncRailActiveClasses();
+  positionRail(els.subRail, els.subTrack, state.subIndex, true);
   syncUIState();
 }
 
-function bindArchDrag(el) {
+function bindRailDrag(rail, track, isCat) {
   let dragging = false;
   let moved = false;
-  let isInner = false;
   let startX = 0;
-  let startIdx = 0;
-  let lastNotch = 0;
+  let startTx = 0;
+  let currentTx = 0;
+  let lastIdx = 0;
 
-  const pxPerStep = () => (isInner ? 56 : 64);
-  const maxIdx = () => (isInner ? INNER_CATS.length - 1 : outerItemsForCat(state.innerCat).length - 1);
+  const getIndex = () => (isCat ? state.catIndex : state.subIndex);
+  const commit = (idx) => (isCat ? selectCategory(idx) : selectSubPreset(idx, false));
 
-  el.addEventListener('pointerdown', (e) => {
-    const rect = el.getBoundingClientRect();
-    isInner = e.clientY - rect.top > rect.height * 0.56;
+  rail.addEventListener('pointerdown', (e) => {
     dragging = true;
     moved = false;
     startX = e.clientX;
-    startIdx = isInner ? state.innerIndex : state.outerIndex;
-    lastNotch = Math.round(startIdx);
+    startTx = railOffsetForFloat(rail, track, getIndex());
+    currentTx = startTx;
+    lastIdx = getIndex();
   });
 
-  el.addEventListener('pointermove', (e) => {
+  rail.addEventListener('pointermove', (e) => {
     if (!dragging) return;
     const dx = e.clientX - startX;
     if (!moved && Math.abs(dx) > 6) {
       moved = true;
-      // Only capture pointer once an actual drag starts so native button clicks stay intact.
-      if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
-      el.classList.add('dragging');
+      // Capture only once a drag starts so native tap/click fires cleanly.
+      if (rail.setPointerCapture) rail.setPointerCapture(e.pointerId);
+      track.classList.add('no-anim');
+      rail.classList.add('dragging');
     }
     if (!moved) return;
-    const next = Math.max(-0.25, Math.min(maxIdx() + 0.25, startIdx - dx / pxPerStep()));
-    if (isInner) state.innerIndex = next;
-    else state.outerIndex = next;
-    const notch = Math.max(0, Math.min(maxIdx(), Math.round(next)));
-    if (notch !== lastNotch) {
-      lastNotch = notch;
+
+    const minTx = railOffsetForFloat(rail, track, track.children.length - 1) - 24;
+    const maxTx = railOffsetForFloat(rail, track, 0) + 24;
+    currentTx = Math.max(minTx, Math.min(maxTx, startTx + dx));
+    track.style.transform = `translate3d(${currentTx.toFixed(1)}px, 0, 0)`;
+
+    const idx = nearestIndexForTx(rail, track, currentTx);
+    if (idx !== lastIdx) {
+      lastIdx = idx;
       if (navigator.vibrate) navigator.vibrate(4);
     }
-    updateArchPositionsOnly();
   });
 
   const end = (e) => {
     if (!dragging) return;
     dragging = false;
-    el.classList.remove('dragging');
-    if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    rail.classList.remove('dragging');
+    track.classList.remove('no-anim');
+    if (rail.hasPointerCapture && rail.hasPointerCapture(e.pointerId)) {
+      rail.releasePointerCapture(e.pointerId);
+    }
     if (!moved) return;
-    for (const child of el.querySelectorAll('.arch-label')) child.dataset.dragged = '1';
-    setTimeout(() => { for (const child of el.querySelectorAll('.arch-label')) child.dataset.dragged = ''; }, 80);
-    const target = Math.max(0, Math.min(maxIdx(), Math.round(isInner ? state.innerIndex : state.outerIndex)));
-    if (isInner) selectInnerCat(target);
-    else selectOuterPreset(target, false);
+    for (const child of track.children) child.dataset.dragged = '1';
+    setTimeout(() => { for (const child of track.children) child.dataset.dragged = ''; }, 80);
+    commit(nearestIndexForTx(rail, track, currentTx));
   };
 
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
+  rail.addEventListener('pointerup', end);
+  rail.addEventListener('pointercancel', end);
 
-  el.addEventListener('wheel', (e) => {
+  rail.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const rect = el.getBoundingClientRect();
-    const inner = e.clientY - rect.top > rect.height * 0.5;
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (Math.abs(delta) < 4) return;
-    const dir = delta > 0 ? 1 : -1;
-    if (inner) selectInnerCat(Math.round(state.innerIndex) + dir);
-    else selectOuterPreset(Math.round(state.outerIndex) + dir, false);
+    const max = track.children.length - 1;
+    const next = Math.max(0, Math.min(max, getIndex() + (delta > 0 ? 1 : -1)));
+    if (next !== getIndex()) commit(next);
   }, { passive: false });
 }
 
-function renderCategories() {
-  els.catTabs.innerHTML = '';
-  for (const cat of CATEGORIES) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cat-tab';
-    btn.textContent = cat.label;
-    btn.classList.toggle('active', state.cat === cat.id);
-    btn.addEventListener('click', () => {
-      state.cat = cat.id;
-      renderCategories();
-      renderFilters();
-    });
-    els.catTabs.appendChild(btn);
-  }
-}
-
-function renderFilters() {
-  els.filterStrip.innerHTML = '';
-  const list = FILTERS.filter((f) => f.cat === state.cat);
-  for (const f of list) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'filter-pill';
-    btn.classList.toggle('active', state.filterId === f.id);
-    btn.textContent = f.stillDither ? `${f.name} *` : f.name;
-    btn.title = f.stillDither ? 'Live ordered preview; exact error diffusion on shutter' : f.name;
-    btn.addEventListener('click', () => {
-      state.filterId = state.filterId === f.id ? 'normal' : f.id;
-      renderFilters();
-      syncUIState();
-      if (f.stillDither && state.filterId === f.id) {
-        toast('Exact diffusion runs on shutter');
-      }
-    });
-    els.filterStrip.appendChild(btn);
-  }
+function recenterRails() {
+  positionRail(els.catRail, els.catTrack, state.catIndex, false);
+  positionRail(els.subRail, els.subTrack, state.subIndex, false);
 }
 
 // ---------- Wire Events ----------
@@ -1488,6 +1444,7 @@ function wireEvents() {
   els.orientToggle.addEventListener('click', () => {
     state.orient = state.orient === 'portrait' ? 'landscape' : 'portrait';
     syncUIState();
+    requestAnimationFrame(recenterRails);
   });
 
   els.menuToggle.addEventListener('click', (e) => {
@@ -1507,18 +1464,12 @@ function wireEvents() {
   els.uiToggle.addEventListener('click', () => {
     state.uiMode = state.uiMode === 'minimal' ? 'camera' : 'minimal';
     syncUIState();
+    requestAnimationFrame(recenterRails);
   });
 
   els.themeToggle.addEventListener('click', () => {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     syncUIState();
-  });
-
-  els.selectorModeBtn.addEventListener('click', () => {
-    state.selectorMode = state.selectorMode === 'dial' ? 'bar' : 'dial';
-    syncUIState();
-    renderArchInner();
-    renderArchOuter();
   });
 
   els.saveModeBtn.addEventListener('click', () => {
@@ -1550,19 +1501,6 @@ function wireEvents() {
     state.mirror = state.facing === 'user';
     syncUIState();
     await startCamera();
-  });
-
-  els.normalBtn.addEventListener('click', () => {
-    state.filterId = 'normal';
-    state.strength = 100;
-    state.innerCat = 'normal';
-    state.innerIndex = 0;
-    state.outerIndex = 0;
-    renderFilters();
-    renderArchInner();
-    renderArchOuter();
-    syncUIState();
-    toast('Reset to Normal');
   });
 
   els.strengthSlider.addEventListener('input', () => {
@@ -1633,6 +1571,8 @@ function wireEvents() {
     openGallery();
   });
 
+  window.addEventListener('resize', recenterRails);
+
   // Keyboard shortcuts (desktop camera feel).
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
@@ -1687,13 +1627,11 @@ function registerSW() {
   }
 }
 
-buildArchTicks();
-renderArchInner();
-renderArchOuter();
-bindArchDrag(els.archSelector);
 syncUIState();
-renderCategories();
-renderFilters();
+renderCatRail();
+renderSubRail(false);
+bindRailDrag(els.catRail, els.catTrack, true);
+bindRailDrag(els.subRail, els.subTrack, false);
 wireEvents();
 refreshGalleryCount();
 registerSW();

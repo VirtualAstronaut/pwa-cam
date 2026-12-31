@@ -410,231 +410,178 @@ button, input {
 }
 
 /* ==========================================================================
-   DUAL-ARCH ROTARY DIAL SELECTOR
-   Outer arch: filter presets · Inner arch: main categories
+   TWO-TIER STACKED LINEAR SELECTOR
+   Upper rail: categories · Lower rail: sub-presets · Shared center axis
    ========================================================================== */
 
-.arch-selector {
-  position: relative;
-  width: 100%;
-  max-width: 420px;
-  height: 124px;
-  margin: 0 auto;
-  overflow: hidden;
-  user-select: none;
-  touch-action: pan-y;
-}
-
-.arch-selector[hidden],
-.flat-selector[hidden] { display: none; }
-
-.flat-selector {
+.control-deck {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
-.arch-svg {
+.rail-selector {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  overflow: hidden;
+}
+
+.rail-marker {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.rail-marker-line {
+  flex: 1;
+  width: 1px;
+  background: var(--line-strong);
+  opacity: 0.35;
+}
+
+.rail-marker-cap {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+}
+
+.rail-marker-cap.top {
+  border-top: 5px solid var(--fg);
+}
+
+.rail-marker-cap.bottom {
+  border-bottom: 5px solid var(--fg);
+}
+
+#app[data-ui="camera"] .rail-marker-cap.top { border-top-color: #cf2a20; }
+#app[data-ui="camera"] .rail-marker-cap.bottom { border-bottom-color: #cf2a20; }
+#app[data-ui="camera"] .rail-marker-line { background: rgba(207, 42, 32, 0.45); opacity: 1; }
+
+.rail-divider {
+  height: 1px;
+  background: var(--line);
+  opacity: 0.65;
+  margin: 0 18px;
+}
+
+.rail {
+  position: relative;
   width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.arch-track {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.arch-tick {
-  stroke: var(--muted);
-  stroke-width: 0.75;
-  opacity: 0.55;
-}
-
-.arch-tick.major {
-  stroke: var(--fg);
-  stroke-width: 1.1;
-  opacity: 0.85;
-}
-
-.arch-needle {
-  fill: var(--fg);
-}
-
-#app[data-ui="camera"] .arch-needle {
-  fill: #cf2a20;
-}
-
-.arch-ring {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.arch-selector {
+  height: 36px;
+  overflow: hidden;
   cursor: grab;
+  touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
 
-.arch-selector.dragging { cursor: grabbing; }
+.rail-sub {
+  height: 40px;
+}
 
-.arch-selector.dragging .arch-label {
+.rail.dragging { cursor: grabbing; }
+
+.rail-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  gap: 18px;
+  padding: 0 12px;
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rail-track.no-anim {
   transition: none;
 }
 
-.arch-label {
-  position: absolute;
+.rail-item {
   appearance: none;
   background: transparent;
   border: 1px solid transparent;
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 3px 7px;
   white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   border-radius: 0;
-  transform-origin: center center;
-  transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              top 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.2s ease,
-              color 0.14s ease,
-              background-color 0.14s ease,
-              border-color 0.14s ease;
+  padding: 4px 10px;
+  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
 }
 
-.arch-label-out {
-  font-size: 11px;
-  color: var(--fg);
-}
+.rail-item:hover { color: var(--fg); }
 
-.arch-label-out.active {
-  background: var(--btn-active-bg);
-  color: var(--btn-active-fg);
-  border-color: var(--line-strong);
+.rail-item-cat {
+  font-size: 10px;
   font-weight: 700;
-}
-
-.arch-label-out.centered:not(.active) {
-  border-color: var(--line-strong);
-  color: var(--fg);
-}
-
-.arch-label-in {
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.arch-label-in.active {
+.rail-item-cat.active {
   color: var(--fg);
-  border-bottom: 1px solid var(--line-strong);
-  font-weight: 700;
 }
 
-#app[data-ui="camera"] .arch-track { stroke: #403c36; }
-#app[data-ui="camera"] .arch-label { border-radius: 2px; }
-#app[data-ui="camera"] .arch-label-out.active {
+.rail-item-sub {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.rail-item-sub.active {
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
+  border-color: var(--line-strong);
+}
+
+#app[data-ui="camera"] .rail-selector {
+  background: #141311;
+  border: 1px solid #383530;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+#app[data-ui="camera"] .rail-divider { background: #2c2925; opacity: 1; }
+#app[data-ui="camera"] .rail-item { border-radius: 2px; }
+#app[data-ui="camera"] .rail-item-cat.active { color: #f0ece4; }
+#app[data-ui="camera"] .rail-item-sub.active {
   background: linear-gradient(180deg, #e5e0d6 0%, #c8c2b6 100%);
   color: #121110;
   border-color: #9e988c;
 }
-#app[data-ui="camera"] .arch-label-in.active {
-  color: #ece8e0;
-  border-bottom-color: #cf2a20;
-}
 
-/* Control deck */
-.control-deck {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.cat-row {
+/* Centered shutter bar above bottom utility bar */
+.shutter-row {
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 2px 0;
+}
+
+.utility-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
-.cat-row::-webkit-scrollbar { display: none; }
-
-.cat-tabs {
-  display: flex;
-  gap: 6px;
-}
-
-.cat-tab {
-  appearance: none;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid transparent;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 5px 7px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.cat-tab:hover { color: var(--fg); }
-
-.cat-tab.active {
-  color: var(--fg);
-  border-bottom-color: var(--line-strong);
-}
-
-/* Strong active state for Normal reset button */
-.normal-tab {
-  border: 1px solid var(--line);
-  padding: 4px 8px;
-}
-
-.normal-tab.active {
-  background: var(--btn-active-bg);
-  color: var(--btn-active-fg);
-  border-color: var(--line-strong);
-}
-
-.filter-strip {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.filter-strip::-webkit-scrollbar { display: none; }
-
-.filter-pill {
-  appearance: none;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--fg);
-  font-size: 11px;
-  letter-spacing: 0.03em;
-  padding: 6px 10px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  border-radius: 0;
-}
-
-.filter-pill:hover { border-color: var(--line-strong); }
-
-.filter-pill.active {
-  background: var(--btn-active-bg);
-  color: var(--btn-active-fg);
-  border-color: var(--line-strong);
+.utility-bar .btn {
+  text-align: center;
+  justify-content: center;
 }
 
 /* Strength slider */
@@ -1225,9 +1172,6 @@ input[type="range"]::-moz-range-thumb {
 
 /* Small screens */
 @media (max-width: 560px) {
-  .arch-selector { height: 108px; }
-  .arch-label-out { font-size: 10.5px; padding: 2px 6px; }
-  .arch-label-in { font-size: 9px; padding: 2px 5px; }
   #app { padding: calc(6px + var(--safe-t)) 6px calc(8px + var(--safe-b)); }
   #app[data-ui="minimal"] .chassis { padding: 8px; }
   #app[data-ui="camera"] .chassis { padding: 12px 10px 14px; border-radius: 10px; }
@@ -1235,10 +1179,7 @@ input[type="range"]::-moz-range-thumb {
   #app[data-orient="portrait"] .chassis { height: calc(100dvh - 14px - var(--safe-t) - var(--safe-b)); }
   #app[data-orient="landscape"] .vf-stage { height: min(46dvh, 260px); min-height: 180px; }
   .hud-fps { display: none; }
-  .cat-row, .cat-tabs { gap: 2px; }
-  .cat-tab { padding: 5px 5px; font-size: 9.5px; letter-spacing: 0.05em; }
   .btn { padding: 6px 8px; font-size: 10px; }
   .shutter-btn { width: 52px; height: 52px; }
   #app[data-ui="camera"] .shutter-btn { width: 60px; height: 60px; }
-  .action-group { gap: 4px; }
 }

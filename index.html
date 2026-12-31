@@ -31,7 +31,7 @@
         <div class="hud-lcd" aria-label="Camera status readout">
           <span class="hud-item"><small>FLT</small><strong id="hud-filter">STD</strong></span>
           <span class="hud-item"><small>ASP</small><strong id="hud-ratio">4:3</strong></span>
-          <span class="hud-item"><small>ZOM</small><strong id="hud-zoom">1.0×</strong></span>
+          <span class="hud-item"><small>ZOM</small><strong id="hud-zoom">1.2×</strong></span>
           <span class="hud-item"><small>IMG</small><strong id="hud-mir">RAW</strong></span>
           <span class="hud-item hud-fps"><strong id="hud-fps">-- FPS</strong></span>
         </div>
@@ -59,10 +59,6 @@
             <input id="strength-slider" type="range" min="0" max="100" value="100" />
           </div>
           <div class="menu-row">
-            <span class="menu-label">PRESETS</span>
-            <button id="selector-mode-btn" type="button" class="btn btn-sm" title="Switch between dial arch and flat strip">DIAL</button>
-          </div>
-          <div class="menu-row">
             <span class="menu-label">SAVING</span>
             <button id="save-mode-btn" type="button" class="btn btn-sm" title="Switch between batch save and instant download">BATCH</button>
           </div>
@@ -70,7 +66,7 @@
         </div>
       </header>
 
-      <!-- Viewfinder Stage (fixed box; aspect ratio adjusts zoom & frame guides without jumping) -->
+      <!-- Viewfinder Stage (steady box; ratio changes adjust zoom without jumping) -->
       <section class="vf-bezel" aria-label="Viewfinder">
         <div class="vf-stage">
           <canvas id="viewfinder"></canvas>
@@ -103,50 +99,44 @@
 
       <!-- Control Deck -->
       <section class="control-deck" aria-label="Camera controls">
-        <!-- Dual-Arch Rotary Dial Selector (outer: presets, inner: categories) -->
-        <div id="arch-selector" class="arch-selector" aria-label="Preset dial">
-          <svg class="arch-svg" viewBox="0 0 360 128" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-            <path class="arch-track arch-track-outer" d="M 37 101 A 173 173 0 0 1 323 101" />
-            <path class="arch-track arch-track-inner" d="M 72 125 A 130 130 0 0 1 288 125" />
-            <g id="arch-ticks"></g>
-            <polygon class="arch-needle" points="180,14 175,5 185,5" />
-          </svg>
-          <div id="arch-outer" class="arch-ring arch-outer" role="listbox" aria-label="Filter presets"></div>
-          <div id="arch-inner" class="arch-ring arch-inner" role="tablist" aria-label="Filter categories"></div>
+        <!-- Two-tier stacked linear selector with single shared center axis & marker -->
+        <div class="rail-selector" aria-label="Preset selector">
+          <div class="rail-marker" aria-hidden="true">
+            <span class="rail-marker-cap top"></span>
+            <span class="rail-marker-line"></span>
+            <span class="rail-marker-cap bottom"></span>
+          </div>
+
+          <div id="cat-rail" class="rail rail-cat" role="tablist" aria-label="Filter categories">
+            <div id="cat-track" class="rail-track"></div>
+          </div>
+
+          <div class="rail-divider" aria-hidden="true"></div>
+
+          <div id="sub-rail" class="rail rail-sub" role="listbox" aria-label="Filter presets">
+            <div id="sub-track" class="rail-track"></div>
+          </div>
         </div>
 
-        <!-- Flat Bar Selector (fallback toggled via ··· menu) -->
-        <div id="flat-selector" class="flat-selector" hidden>
-          <div class="cat-row">
-            <button id="normal-btn" type="button" class="cat-tab normal-tab" aria-pressed="true">Normal</button>
-            <div id="cat-tabs" class="cat-tabs" role="tablist" aria-label="Filter categories"></div>
-          </div>
-          <div id="filter-strip" class="filter-strip" role="group" aria-label="Filters"></div>
+        <!-- Centered Shutter Bar -->
+        <div class="shutter-row">
+          <button id="shutter-btn" type="button" class="shutter-btn" aria-label="Take photo">
+            <span class="shutter-inner"></span>
+          </button>
+          <button id="rec-btn" type="button" class="rec-btn" aria-label="Record video" title="Record video (R)">
+            <span id="rec-dot" class="rec-dot"></span>
+          </button>
         </div>
 
-        <!-- Main action row -->
-        <div class="action-bar">
-          <div class="action-group">
-            <button id="gallery-btn" type="button" class="btn btn-icon" aria-label="Open gallery">
-              <span>LOG</span>
-              <sup id="gallery-count" class="badge"></sup>
-            </button>
-            <button id="ratio-btn" type="button" class="btn" aria-label="Cycle aspect ratio zoom">4:3</button>
-          </div>
-
-          <div class="shutter-cluster">
-            <button id="shutter-btn" type="button" class="shutter-btn" aria-label="Take photo">
-              <span class="shutter-inner"></span>
-            </button>
-            <button id="rec-btn" type="button" class="rec-btn" aria-label="Record video" title="Record video (R)">
-              <span id="rec-dot" class="rec-dot"></span>
-            </button>
-          </div>
-
-          <div class="action-group action-right">
-            <button id="mirror-btn" type="button" class="btn" aria-pressed="false" aria-label="Toggle mirror">MIR</button>
-            <button id="cam-btn" type="button" class="btn" aria-label="Switch front or rear camera">REAR</button>
-          </div>
+        <!-- Separate Bottom Utility Bar -->
+        <div class="utility-bar" aria-label="Camera utilities">
+          <button id="gallery-btn" type="button" class="btn btn-icon" aria-label="Open gallery">
+            <span>LOG</span>
+            <sup id="gallery-count" class="badge"></sup>
+          </button>
+          <button id="ratio-btn" type="button" class="btn" aria-label="Cycle aspect ratio zoom">4:3</button>
+          <button id="mirror-btn" type="button" class="btn" aria-pressed="false" aria-label="Toggle mirror">MIR</button>
+          <button id="cam-btn" type="button" class="btn" aria-label="Switch front or rear camera">REAR</button>
         </div>
       </section>
 
