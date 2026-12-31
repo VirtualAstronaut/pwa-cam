@@ -162,14 +162,14 @@ vec3 applyFilter(vec3 base, vec2 uv, vec2 px) {
     float ribs = max(48.0, floor(uRes.x / 7.0));
     float ribPos = fract(uv.x * ribs);
     float lens = (ribPos - 0.5) * 2.0;
-    float shift = lens * 0.011;
-    vec3 cR = sampleSrc(vec2(uv.x + shift * 1.15, uv.y));
-    vec3 cG = sampleSrc(vec2(uv.x + shift * 0.35, uv.y));
-    vec3 cB = sampleSrc(vec2(uv.x - shift * 0.75, uv.y));
+    float shift = lens * 0.012;
+    vec3 cR = sampleSrc(vec2(uv.x + shift * 1.18, uv.y));
+    vec3 cG = sampleSrc(vec2(uv.x + shift * 0.36, uv.y));
+    vec3 cB = sampleSrc(vec2(uv.x - shift * 0.78, uv.y));
     vec3 c = vec3(cR.r, cG.g, cB.b);
-    float ridge = 0.86 + 0.22 * sin(ribPos * 3.14159);
-    float groove = smoothstep(0.0, 0.12, ribPos) * smoothstep(1.0, 0.88, ribPos);
-    c = sCurve(c, 0.35) * ridge * mix(0.76, 1.0, groove);
+    float ridge = 0.84 + 0.26 * sin(ribPos * 3.14159);
+    float groove = smoothstep(0.0, 0.13, ribPos) * smoothstep(1.0, 0.87, ribPos);
+    c = sCurve(c, 0.40) * ridge * mix(0.70, 1.0, groove);
     return clamp(c, 0.0, 1.0);
   }
 

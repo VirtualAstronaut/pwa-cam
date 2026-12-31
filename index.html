@@ -37,12 +37,15 @@
         </div>
 
         <div class="top-actions">
-          <button id="orient-toggle" type="button" class="btn btn-sm" title="Switch portrait / landscape layout">LAND</button>
           <button id="menu-toggle" type="button" class="btn btn-sm btn-dots" aria-expanded="false" aria-controls="settings-menu" aria-label="Open settings menu" title="Settings">···</button>
         </div>
 
         <!-- Settings Popover Menu -->
         <div id="settings-menu" class="settings-menu" role="menu" hidden>
+          <div class="menu-row">
+            <span class="menu-label">LAYOUT</span>
+            <button id="orient-toggle" type="button" class="btn btn-sm" title="Switch portrait / landscape layout">LAND</button>
+          </div>
           <div class="menu-row">
             <span class="menu-label">UI MODE</span>
             <button id="ui-toggle" type="button" class="btn btn-sm" title="Toggle minimal / camera body">BODY</button>

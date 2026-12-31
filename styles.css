@@ -564,13 +564,22 @@ button, input {
   border-color: #9e988c;
 }
 
-/* Centered shutter bar above bottom utility bar */
+/* Centered shutter bar — shutter locked to exact 50% horizontal center */
 .shutter-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
   padding: 2px 0;
+}
+
+.shutter-row .rec-btn {
+  position: absolute;
+  left: calc(50% + 48px);
+}
+
+#app[data-ui="camera"] .shutter-row .rec-btn {
+  left: calc(50% + 56px);
 }
 
 .utility-bar {
