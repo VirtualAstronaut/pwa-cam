@@ -755,11 +755,12 @@ function syncUIState() {
   els.quickToggle.classList.toggle('active', state.quickOpen);
   els.quickToggle.setAttribute('aria-expanded', String(state.quickOpen));
 
-  els.orientToggle.textContent = state.orient === 'portrait' ? 'LAND' : 'PORT';
-  els.orientToggle.setAttribute('aria-label', state.orient === 'portrait' ? 'Switch to landscape layout' : 'Switch to portrait layout');
-  els.uiToggle.textContent = state.uiMode === 'minimal' ? 'BODY' : 'GRID';
-  els.uiToggle.setAttribute('aria-label', state.uiMode === 'minimal' ? 'Switch to camera body UI' : 'Switch to minimal grid UI');
-  els.themeToggle.textContent = state.theme === 'dark' ? 'LIGHT' : 'DARK';
+  els.orientToggle.textContent = state.orient === 'portrait' ? 'PORTRAIT' : 'LANDSCAPE';
+  els.orientToggle.setAttribute('aria-label', state.orient === 'portrait' ? 'Current layout: portrait. Switch to landscape' : 'Current layout: landscape. Switch to portrait');
+  els.uiToggle.textContent = state.uiMode === 'minimal' ? 'GRID' : 'BODY';
+  els.uiToggle.setAttribute('aria-label', state.uiMode === 'minimal' ? 'Current UI: minimal grid. Switch to camera body' : 'Current UI: camera body. Switch to minimal grid');
+  els.themeToggle.textContent = state.theme === 'dark' ? 'DARK' : 'LIGHT';
+  els.themeToggle.setAttribute('aria-label', state.theme === 'dark' ? 'Current theme: dark. Switch to light' : 'Current theme: light. Switch to dark');
   els.themeRow.hidden = state.uiMode === 'camera';
   els.soundToggle.textContent = state.soundOn ? 'ON' : 'OFF';
   els.soundToggle.setAttribute('aria-pressed', String(state.soundOn));
@@ -776,6 +777,7 @@ function syncUIState() {
   els.zoomSlider.value = String(Math.round(state.pinchZoom * 10));
 
   els.ratioBtn.textContent = state.ratio;
+  els.mirrorBtn.textContent = state.mirror ? 'ON' : 'OFF';
   els.mirrorBtn.classList.toggle('active', state.mirror);
   els.mirrorBtn.setAttribute('aria-pressed', String(state.mirror));
   els.camBtn.textContent = state.facing === 'user' ? 'FRONT' : 'REAR';
